@@ -1,0 +1,42 @@
+[project]
+name = "nazori"
+version = "0.1.0"
+description = "画像やレシピから、人が描くように線・ベタ・塗りをレイヤーに分けて描き、その様子を動画と PSD に書き出す"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "scikit-image>=0.21",
+    "pillow>=10",
+    "svgelements>=1.9",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2"]
+
+[project.scripts]
+nazori = "nazori.cli:main"
+nazori-mcp = "nazori.mcp:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "psd-tools>=1.9"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nazori"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "mcp: MCP の包みの試験(追加の部品 mcp がないときは飛ばす)",
+    "web: ブラウザ版を Chromium で動かす試験(node と Playwright がないときは飛ばす)",
+]
+
+[tool.ruff]
+line-length = 120

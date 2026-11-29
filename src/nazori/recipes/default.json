@@ -1,0 +1,60 @@
+{
+  "recipe_version": 1,
+  "description": "線画・ベタ・下塗り・仕上げ(白いペン)の 4 枚。線のはっきりしたイラスト向け",
+  "params": {},
+  "layers": [
+    {
+      "name": "下塗り",
+      "draw": "bucket",
+      "select": "all",
+      "order": 2
+    },
+    {
+      "name": "ベタ",
+      "draw": "hatch",
+      "select": "solid",
+      "mask": {
+        "and": [
+          {
+            "smooth": "ink"
+          },
+          {
+            "not": "islands"
+          }
+        ]
+      },
+      "order": 1
+    },
+    {
+      "name": "線画",
+      "draw": "lines",
+      "select": "ink",
+      "width": "$line_scale",
+      "mask": {
+        "and": [
+          {
+            "grow": [
+              "ink",
+              "$overflow"
+            ]
+          },
+          {
+            "not": "islands"
+          }
+        ]
+      },
+      "order": 0
+    },
+    {
+      "name": "仕上げ",
+      "draw": "lines",
+      "select": "light_lines",
+      "color": "bright",
+      "max_width": 3,
+      "width": 1,
+      "widen": false,
+      "min_length": 8,
+      "order": 3
+    }
+  ]
+}

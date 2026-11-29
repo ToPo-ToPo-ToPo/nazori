@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- 空と太陽と地面 -->
+  <rect width="400" height="400" fill="#dfe8f7"/>
+  <circle cx="330" cy="70" r="36" fill="#ffd36a" stroke="#2a2433" stroke-width="5"/>
+  <path d="M-10 318 Q 110 288 210 312 T 410 300 L 410 410 L -10 410 Z" fill="#a9d98f" stroke="#2a2433" stroke-width="5" stroke-linejoin="round"/>
+  <!-- しっぽ: 太い黒の線に、細いオレンジの線を重ねる -->
+  <path d="M268 300 C 345 300 350 225 312 205" fill="none" stroke="#2a2433" stroke-width="22" stroke-linecap="round"/>
+  <path d="M268 300 C 345 300 350 225 312 205" fill="none" stroke="#f2a65a" stroke-width="11" stroke-linecap="round"/>
+  <!-- 体とおなか -->
+  <ellipse cx="200" cy="292" rx="88" ry="66" fill="#f2a65a" stroke="#2a2433" stroke-width="6"/>
+  <ellipse cx="200" cy="306" rx="46" ry="42" fill="#fff4e6"/>
+  <ellipse cx="165" cy="352" rx="22" ry="14" fill="#fff4e6" stroke="#2a2433" stroke-width="5"/>
+  <ellipse cx="235" cy="352" rx="22" ry="14" fill="#fff4e6" stroke="#2a2433" stroke-width="5"/>
+  <!-- 耳(頭の後ろにあるので、付け根の線は頭に隠れる) -->
+  <path d="M118 160 L132 66 L190 118 Z" fill="#f2a65a" stroke="#2a2433" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M282 160 L268 66 L210 118 Z" fill="#f2a65a" stroke="#2a2433" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M136 140 L141 92 L172 120 Z" fill="#f6a9bb"/>
+  <path d="M264 140 L259 92 L228 120 Z" fill="#f6a9bb"/>
+  <!-- 頭 -->
+  <ellipse cx="200" cy="172" rx="102" ry="80" fill="#f2a65a" stroke="#2a2433" stroke-width="6"/>
+  <path d="M186 95 L190 118 M200 93 L200 121 M214 95 L210 118" fill="none" stroke="#2a2433" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="200" cy="205" rx="44" ry="28" fill="#fff4e6"/>
+  <!-- 目 -->
+  <ellipse cx="160" cy="166" rx="13" ry="17" fill="#2a2433"/>
+  <ellipse cx="240" cy="166" rx="13" ry="17" fill="#2a2433"/>
+  <circle cx="155" cy="159" r="5" fill="#ffffff"/>
+  <circle cx="235" cy="159" r="5" fill="#ffffff"/>
+  <!-- ほお(半透明) -->
+  <ellipse cx="132" cy="200" rx="16" ry="10" fill="#ff7f9a" fill-opacity="0.45"/>
+  <ellipse cx="268" cy="200" rx="16" ry="10" fill="#ff7f9a" fill-opacity="0.45"/>
+  <!-- 鼻と口とひげ -->
+  <path d="M190 190 L210 190 L200 201 Z" fill="#f07a98" stroke="#2a2433" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M200 201 L200 209 Q 190 220 180 212 M200 209 Q 210 220 220 212" fill="none" stroke="#2a2433" stroke-width="4" stroke-linecap="round"/>
+  <path d="M150 204 L106 196 M150 212 L108 216 M250 204 L294 196 M250 212 L292 216" fill="none" stroke="#2a2433" stroke-width="3" stroke-linecap="round"/>
+  <!-- 花(transform で置く) -->
+  <g transform="translate(62 362)" stroke="#2a2433" stroke-width="2.5">
+    <circle cx="0" cy="-10" r="8" fill="#ffffff"/><circle cx="9.5" cy="-3" r="8" fill="#ffffff"/>
+    <circle cx="6" cy="8" r="8" fill="#ffffff"/><circle cx="-6" cy="8" r="8" fill="#ffffff"/>
+    <circle cx="-9.5" cy="-3" r="8" fill="#ffffff"/><circle cx="0" cy="0" r="5.5" fill="#ffd36a"/>
+  </g>
+  <g transform="translate(345 370) scale(0.8)" stroke="#2a2433" stroke-width="3">
+    <circle cx="0" cy="-10" r="8" fill="#c9a2ff"/><circle cx="9.5" cy="-3" r="8" fill="#c9a2ff"/>
+    <circle cx="6" cy="8" r="8" fill="#c9a2ff"/><circle cx="-6" cy="8" r="8" fill="#c9a2ff"/>
+    <circle cx="-9.5" cy="-3" r="8" fill="#c9a2ff"/><circle cx="0" cy="0" r="5.5" fill="#ffd36a"/>
+  </g>
+</svg>
