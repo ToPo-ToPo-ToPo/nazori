@@ -1,0 +1,107 @@
+{
+  "recipe_version": 1,
+  "description": "影のレシピに、ほおのチーク(ピンクに近い所を乗算・不透明度 0.7 で重ね、下塗りにクリッピング)を足した例",
+  "params": {},
+  "layers": [
+    {
+      "name": "下塗り",
+      "draw": "bucket",
+      "select": "all",
+      "ignore_brightness": true,
+      "order": 2
+    },
+    {
+      "name": "影",
+      "draw": "bucket",
+      "select": {
+        "and": [
+          {
+            "darker": 14
+          },
+          {
+            "not": "ink"
+          }
+        ]
+      },
+      "color": "fit",
+      "blend": "multiply",
+      "clip": true,
+      "colors": 6,
+      "min_area": 30,
+      "order": 2.5
+    },
+    {
+      "name": "チーク",
+      "draw": "bucket",
+      "select": {
+        "and": [
+          {
+            "color": [
+              235,
+              150,
+              150
+            ],
+            "tol": 28
+          },
+          {
+            "not": "ink"
+          }
+        ]
+      },
+      "color": "fit",
+      "blend": "multiply",
+      "opacity": 0.7,
+      "clip": true,
+      "colors": 2,
+      "min_area": 15,
+      "order": 2.6
+    },
+    {
+      "name": "ベタ",
+      "draw": "hatch",
+      "select": "solid",
+      "mask": {
+        "and": [
+          {
+            "smooth": "ink"
+          },
+          {
+            "not": "islands"
+          }
+        ]
+      },
+      "order": 1
+    },
+    {
+      "name": "線画",
+      "draw": "lines",
+      "select": "ink",
+      "width": "$line_scale",
+      "mask": {
+        "and": [
+          {
+            "grow": [
+              "ink",
+              "$overflow"
+            ]
+          },
+          {
+            "not": "islands"
+          }
+        ]
+      },
+      "order": 0
+    },
+    {
+      "name": "仕上げ",
+      "draw": "lines",
+      "select": "light_lines",
+      "color": "bright",
+      "max_width": 3,
+      "width": 1,
+      "widen": false,
+      "min_length": 8,
+      "order": 3
+    }
+  ]
+}
