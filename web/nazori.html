@@ -2,323 +2,386 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>なぞり描きアトリエ</title>
+<title>なぞり描き</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: 作画台(紙)を左に大きく、右に道具棚。狭い画面では縦に積む。青鉛筆=下描き、赤鉛筆=注記 */
+/* 見た目は SolidCAD のテーマ(明るい: 和紙 washi・暗い: 墨 sumi)に合わせる。外の字は読まない(手元の字を使う) */
 :root {
-  --bg: #e9ecf1;
-  --panel: #ffffff;
-  --ink: #1c2130;
-  --muted: #5b6477;
-  --rule: #d3d8e2;
-  --accent: #2b57c9;      /* 青鉛筆 */
-  --accent-soft: #e3eafb;
-  --red: #c8423a;         /* 赤鉛筆 */
-  --sheet: #ffffff;
-  --shadow: 0 1px 2px rgba(20,30,60,.08), 0 8px 24px rgba(20,30,60,.08);
-  --f-display: "Yusei Magic", "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
-  --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --bg: #f6f4ef; --bar: #ece9e2; --bar-ink: #3c3b3d; --bar-sep: #b1aca4; --bar-hover: #2a2a2e14; --bar-press: #2a2a2e24;
+  --panel: #fbfaf7; --panel-head: #f2f0ec; --surface: #ffffff; --field: #ffffff;
+  --ink: #2a2a2e; --dim: #66635f; --border: #d9d4c9; --control: #b1aca4; --hover: #ecebe9;
+  --accent: #2b4c7e; --accent-soft: #dde6f2; --on-accent: #ffffff; --agent: #d24b2a;
+  --ok: #2d6b45; --warn: #8a5d00; --error: #b42b2b; --error-fill: #edd8d4;
+  --view-top: #f3f1ec; --view-bottom: #d8dce0;
+  --r-sm: 3px; --r-md: 5px; --r-lg: 7px; --r-ctl: 4px;
+  --f-body: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", system-ui, sans-serif;
+  --f-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14171d; --panel: #1d2129; --ink: #e7eaf1; --muted: #9aa3b5; --rule: #313744;
-    --accent: #86a2ff; --accent-soft: #232c45; --red: #ff8077; --sheet: #ffffff;
-    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    --bg: #1d1e21; --bar: #18191c; --bar-ink: #d3cfc4; --bar-sep: #605f5f; --bar-hover: #ffffff14; --bar-press: #ffffff24;
+    --panel: #25262a; --panel-head: #2a2b30; --surface: #2c2d32; --field: #2c2d32;
+    --ink: #e6e2d8; --dim: #a7a297; --border: #3a3b41; --control: #605f5f; --hover: #36373a;
+    --accent: #93b2de; --accent-soft: #2d3a50; --on-accent: #14161a;
+    --ok: #7cc596; --warn: #e0b04e; --error: #ec7a6e; --error-fill: #3d2828;
+    --view-top: #2a2b30; --view-bottom: #17181b;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #14171d; --panel: #1d2129; --ink: #e7eaf1; --muted: #9aa3b5; --rule: #313744;
-  --accent: #86a2ff; --accent-soft: #232c45; --red: #ff8077; --sheet: #ffffff;
-  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  --bg: #1d1e21; --bar: #18191c; --bar-ink: #d3cfc4; --bar-sep: #605f5f; --bar-hover: #ffffff14; --bar-press: #ffffff24;
+  --panel: #25262a; --panel-head: #2a2b30; --surface: #2c2d32; --field: #2c2d32;
+  --ink: #e6e2d8; --dim: #a7a297; --border: #3a3b41; --control: #605f5f; --hover: #36373a;
+  --accent: #93b2de; --accent-soft: #2d3a50; --on-accent: #14161a;
+  --ok: #7cc596; --warn: #e0b04e; --error: #ec7a6e; --error-fill: #3d2828;
+  --view-top: #2a2b30; --view-bottom: #17181b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body {
-  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.6;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 20px 40px;
-}
-.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
-h1 { font-family: var(--f-display); font-weight: 400; font-size: 30px; margin: 0; letter-spacing: .02em; text-wrap: balance; }
-h1 span { color: var(--accent); }
-header p { margin: 0; color: var(--muted); max-width: 62ch; }
-.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-@media (max-width: 920px) { .main { grid-template-columns: minmax(0, 1fr); } }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code { font-family: var(--f-mono); font-size: 0.92em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* 作画台 */
-.desk { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.stage-box { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 14px; }
-.stage { position: relative; margin: 0 auto; background: var(--sheet); width: 100%; max-width: 100%;
-  background-image: linear-gradient(rgba(43,87,201,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(43,87,201,.06) 1px, transparent 1px);
-  background-size: 24px 24px; outline: 1px solid var(--rule); overflow: hidden; touch-action: manipulation; }
+/* 全体: 上に操作の帯、左にレイヤー、真ん中に紙、右に設定、下に状態の行(SolidCAD の画面と同じ並び) */
+.app { height: 100%; display: grid; grid-template-columns: 252px minmax(0, 1fr) 316px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar bar bar" "left view right" "status status status"; }
+@media (max-width: 1180px) {
+  .app { grid-template-columns: minmax(0, 1fr) 316px; grid-template-rows: auto minmax(420px, 1fr) auto auto;
+    grid-template-areas: "bar bar" "view right" "left right" "status status"; height: auto; min-height: 100%; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto;
+    grid-template-areas: "bar" "view" "left" "right" "status"; }
+}
+
+/* 操作の帯 */
+.appbar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 4px 8px;
+  background: var(--bar); color: var(--bar-ink); border-bottom: 1px solid var(--border); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 2px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.brand svg { color: var(--agent); }
+.chip { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.sep { width: 1px; align-self: stretch; margin: 4px 6px; background: var(--bar-sep); opacity: .6; }
+.tb { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; border: 1px solid transparent;
+  border-radius: var(--r-md); background: transparent; color: var(--bar-ink); cursor: pointer; white-space: nowrap; }
+.tb:hover { background: var(--bar-hover); }
+.tb:active { background: var(--bar-press); }
+.tb svg { width: 16px; height: 16px; flex: none; }
+.tb.primary { background: var(--accent); color: var(--on-accent); }
+.tb.primary:hover { filter: brightness(1.08); }
+.tb[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.speedctl { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--bar-ink); }
+.speedctl input { width: 84px; accent-color: var(--accent); }
+.speedctl output { font-family: var(--f-mono); font-size: 12px; min-width: 1.2em; }
+.grow { flex: 1; }
+#btnPlay .i-pause { display: none; }
+#btnPlay[data-playing="true"] .i-play { display: none; }
+#btnPlay[data-playing="true"] .i-pause { display: inline; }
+
+/* 左右のパネル */
+.panel { background: var(--panel); min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+.left { grid-area: left; border-right: 1px solid var(--border); }
+.right { grid-area: right; border-left: 1px solid var(--border); }
+@media (max-width: 1180px) { .left { border-right: 0; border-top: 1px solid var(--border); } }
+@media (max-width: 760px) { .right { border-left: 0; border-top: 1px solid var(--border); } }
+.sect { border-bottom: 1px solid var(--border); }
+.sect > h2 { margin: 0; padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--dim);
+  background: var(--panel-head); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sect > h2 small { font-family: var(--f-mono); font-weight: 400; letter-spacing: 0; }
+.sect .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
+.note { margin: 0; font-size: 12px; color: var(--dim); }
+
+/* 下絵 */
+.drop { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px;
+  border: 1.5px dashed var(--control); border-radius: var(--r-lg); cursor: pointer; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop img { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: var(--r-sm); outline: 1px solid var(--border); }
+.drop img:not([src]) { visibility: hidden; }
+.drop p { margin: 0; font-size: 12px; color: var(--dim); }
+.drop p b { display: block; color: var(--ink); font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.btn { height: 28px; padding: 0 10px; border: 1px solid var(--control); border-radius: var(--r-ctl); background: var(--surface);
+  color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+details > summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+details[open] > summary { margin-bottom: 8px; }
+textarea { width: 100%; resize: vertical; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; padding: 7px;
+  border: 1px solid var(--control); border-radius: var(--r-ctl); background: var(--field); tab-size: 2; }
+#svgCode { min-height: 110px; }
+#recipeCode { min-height: 240px; }
+select, input[type=number] { height: 28px; padding: 0 6px; border: 1px solid var(--control); border-radius: var(--r-ctl); background: var(--field); min-width: 0; }
+input[type=range], input[type=checkbox] { accent-color: var(--accent); }
+
+/* レイヤー(上から) */
+.layers { display: flex; flex-direction: column; }
+.lyr { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "vis kind" "blend op" "cl cl";
+  gap: 4px 8px; align-items: center; padding: 7px 12px; border-bottom: 1px solid var(--border); position: relative; }
+.lyr:last-child { border-bottom: 0; }
+.lyr.now { background: var(--accent-soft); }
+.lyr.now::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--agent); }
+.lyr.clipped { padding-left: 26px; }
+.lyr.clipped::after { content: "↳"; position: absolute; left: 10px; top: 7px; color: var(--dim); }
+.lyr .vis { grid-area: vis; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.lyr .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyr .kind { grid-area: kind; justify-self: end; font-size: 11px; color: var(--dim); }
+.lyr select { grid-area: blend; height: 24px; font-size: 12px; }
+.lyr .op { grid-area: op; display: grid; grid-template-columns: minmax(0, 1fr) 3em; gap: 6px; align-items: center; font-size: 11px; color: var(--dim); }
+.lyr .op output { font-family: var(--f-mono); text-align: right; }
+.lyr .cl { grid-area: cl; display: flex; gap: 5px; align-items: center; font-size: 11px; color: var(--dim); }
+.layers:empty::after { content: "絵を読み込むと、レシピのレイヤーがここに並ぶ"; display: block; padding: 10px 12px; color: var(--dim); font-size: 12px; }
+
+/* 描く順の進み具合 */
+.timeline { display: flex; flex-direction: column; gap: 7px; }
+.phase { display: flex; flex-direction: column; gap: 3px; }
+.phase .lbl { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--dim); }
+.phase .lbl b { color: var(--ink); font-weight: 700; white-space: nowrap; }
+.phase .lbl span { font-family: var(--f-mono); font-size: 11px; white-space: nowrap; }
+.phase.now .lbl b { color: var(--agent); }
+.bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.phase.now .bar i { background: var(--agent); }
+
+/* 紙(真ん中) */
+.view { grid-area: view; position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; padding: 18px;
+  background: linear-gradient(var(--view-top), var(--view-bottom)); overflow: hidden; }
+.stage { position: relative; background: #fff; width: min(100%, calc((100vh - 140px) * var(--ar, 1))); max-height: 100%;
+  aspect-ratio: 1; box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 8px 28px rgba(20,25,40,.18); touch-action: manipulation; }
+@media (max-width: 1180px) {
+  .stage { width: min(100%, 720px, calc((100vh - 150px) * var(--ar, 1))); }
+  .statusbar { position: sticky; bottom: 0; z-index: 6; }   /* 狭い所(ソルバニーのパネル)でも状態の行を見せる */
+}
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#cvUnder { opacity: 0; transition: opacity .2s; z-index: 2; pointer-events: none; mix-blend-mode: multiply; }
 #cvOut { z-index: 1; }
+#cvUnder { z-index: 2; opacity: 0; transition: opacity .2s; pointer-events: none; mix-blend-mode: multiply; }
 .cursor { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; z-index: 4; }
 .cursor svg { position: absolute; display: block; }
 #pen svg { left: -3px; top: -37px; }
 #bucket svg { left: -8px; top: -38px; }
-.busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.72); z-index: 5;
-  font-family: var(--f-display); font-size: 20px; color: #2b57c9; }
+.busy { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(255,255,255,.72);
+  color: #2b4c7e; font-size: 15px; font-weight: 700; }
+.empty { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; text-align: center; padding: 24px; color: #66635f; font-size: 13px; }
 
-.timeline { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px 14px; }
-.phase { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.phase .lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; font-size: 12px; color: var(--muted); }
-.phase .lbl b, .phase .lbl span { white-space: nowrap; }
-.phase .lbl b { color: var(--ink); font-weight: 700; }
-.phase .lbl span { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
-.bar { height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
-.phase.now .lbl b { color: var(--accent); }
-.status { font-size: 13px; color: var(--muted); min-height: 1.6em; font-variant-numeric: tabular-nums; }
-.status b { color: var(--ink); font-weight: 500; }
-
-/* 道具棚 */
-.shelf { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.card { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.card h2 { font-size: 12px; letter-spacing: .12em; color: var(--muted); margin: 0; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
-.card h2 small { letter-spacing: 0; font-weight: 400; font-family: var(--f-mono); }
-.drop { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 12px; align-items: center; border: 1.5px dashed var(--rule); border-radius: 8px; padding: 10px; cursor: pointer; }
-.drop.over { border-color: var(--accent); background: var(--accent-soft); }
-.drop img { width: 76px; height: 76px; object-fit: contain; background: #fff; border-radius: 4px; outline: 1px solid var(--rule); }
-.drop p { margin: 0; font-size: 13px; color: var(--muted); }
-.drop p b { color: var(--ink); display: block; font-weight: 500; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-button { font: inherit; font-size: 13px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; min-width: 92px; }
-:root[data-theme="dark"] button.primary { color: #10162a; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #10162a; } }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-label.ctl { display: grid; grid-template-columns: 7.5em minmax(0,1fr) 4.4em; gap: 8px; align-items: center; font-size: 13px; }
-label.ctl output { font-family: var(--f-mono); font-size: 12px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-input[type=range] { width: 100%; accent-color: var(--accent); }
-select { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); min-width: 0; }
-.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+/* 右の設定(タブ) */
+.tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: var(--panel-head); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+.tab { padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--r-md) var(--r-md) 0 0;
+  background: transparent; color: var(--dim); cursor: pointer; font-weight: 700; font-size: 12px; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--panel); color: var(--accent); border-color: var(--border); }
+.tabpane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.rdesc { margin: 0; }
+.rlayers { margin: 0; font-size: 12px; color: var(--dim); }
+.errs { margin: 0; padding-left: 18px; font-size: 12px; color: var(--error); display: flex; flex-direction: column; gap: 3px; }
+.errs:empty { display: none; }
+.errs code { background: var(--error-fill); color: var(--ink); padding: 0 4px; border-radius: var(--r-sm); }
+.errs .ok { color: var(--ok); list-style: none; margin-left: -18px; }
+label.ctl { display: grid; grid-template-columns: 7em minmax(0, 1fr) 4.2em; gap: 8px; align-items: center; }
+label.ctl output { font-family: var(--f-mono); font-size: 12px; text-align: right; color: var(--dim); }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .checks label { display: flex; gap: 5px; align-items: center; }
-input[type=checkbox] { accent-color: var(--accent); }
-.note { font-size: 12px; color: var(--muted); margin: 0; }
 
 /* 色見本 */
-.pal { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
-.sw { display: grid; grid-template-columns: 30px repeat(3, minmax(0, 1fr)) 3.6em; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 7px; border: 1px solid transparent; }
-.sw.active { border-color: var(--accent); background: var(--accent-soft); }
-.sw input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 5px; background: none; cursor: pointer; }
-.sw label { display: flex; align-items: center; gap: 3px; font-family: var(--f-mono); font-size: 11px; color: var(--muted); min-width: 0; }
-.sw input[type=number] { width: 100%; min-width: 0; font-family: var(--f-mono); font-size: 12px; padding: 3px 4px; border: 1px solid var(--rule); border-radius: 5px; background: var(--panel); color: var(--ink); font-variant-numeric: tabular-nums; }
-.sw .pct { font-family: var(--f-mono); font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.linecol { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
-.linecol input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 5px; }
+.pal { display: flex; flex-direction: column; gap: 4px; }
+.sw { display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 3.4em; gap: 5px; align-items: center; padding: 3px 5px;
+  border-radius: var(--r-md); border: 1px solid transparent; }
+.sw.active { border-color: var(--agent); background: var(--accent-soft); }
+.sw input[type=color] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--control); border-radius: var(--r-sm); background: none; cursor: pointer; }
+.sw label { display: flex; align-items: center; gap: 3px; font-family: var(--f-mono); font-size: 10.5px; color: var(--dim); min-width: 0; }
+.sw input[type=number] { width: 100%; height: 24px; font-family: var(--f-mono); font-size: 11.5px; padding: 0 3px; }
+.sw .pct { font-family: var(--f-mono); font-size: 10.5px; color: var(--dim); text-align: right; }
+.linecol { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.linecol input[type=color] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--control); border-radius: var(--r-sm); }
 
-details summary { cursor: pointer; font-size: 12px; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
-details[open] summary { margin-bottom: 10px; }
-details .body { display: flex; flex-direction: column; gap: 9px; }
+/* 状態の行 */
+.statusbar { grid-area: status; display: flex; gap: 12px; align-items: center; min-height: 26px; padding: 3px 12px;
+  background: var(--bar); color: var(--bar-ink); border-top: 1px solid var(--border); font-size: 12px; min-width: 0; }
+.status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.status b { font-weight: 700; }
+.agentdot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+.agentdot.on { background: var(--agent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent) 25%, transparent); }
+#hostInfo { color: var(--dim); white-space: nowrap; }
 
-.howto { background: var(--panel); border-radius: 10px; box-shadow: var(--shadow); padding: 14px 18px; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 16px; }
-@media (max-width: 1100px) { .howto { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-.svgin { display: flex; flex-direction: column; gap: 8px; }
-.svgin summary { cursor: pointer; font-size: 13px; color: var(--accent); }
-.svgin textarea { width: 100%; min-height: 120px; resize: vertical; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; padding: 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); }
-.svgin textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.modechip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-@media (max-width: 720px) { .howto { grid-template-columns: minmax(0,1fr); } }
-.howto div { min-width: 0; }
-.howto h3 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
-.howto h3 em { font-style: normal; font-family: var(--f-mono); color: var(--red); font-size: 12px; }
-.howto p { margin: 0; font-size: 13px; color: var(--muted); }
-
-.modal { position: fixed; inset: 0; background: rgba(10,14,24,.6); display: grid; place-items: center; z-index: 20; padding: 20px; }
-.modal .in { background: var(--panel); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-width: min(92vw, 900px); max-height: 92vh; overflow-y: auto; }
-.layerimgs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
-@media (max-width: 560px) { .layerimgs { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-.layerimgs figure { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
-.modal .layerimgs img { width: 100%; max-height: none; outline: 1px solid var(--rule); background-color: #fff; background-image: linear-gradient(45deg, #ddd 25%, transparent 25%, transparent 75%, #ddd 75%), linear-gradient(45deg, #ddd 25%, transparent 25%, transparent 75%, #ddd 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
-.modal img { max-width: 100%; max-height: 72vh; object-fit: contain; background: #fff; outline: 1px solid var(--rule); }
-.modal p { margin: 0; font-size: 13px; color: var(--muted); }
+/* 仕上がりの窓 */
+.modal { position: fixed; inset: 0; background: rgba(10,14,24,.55); display: grid; place-items: center; z-index: 20; padding: 20px; }
+.modal .in { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px; display: flex;
+  flex-direction: column; gap: 10px; max-width: min(92vw, 900px); max-height: 92vh; overflow-y: auto; }
+.modal img { max-width: 100%; max-height: 70vh; object-fit: contain; background: #fff; outline: 1px solid var(--border); }
+.layerimgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.layerimgs figure { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+.modal .layerimgs img { width: 100%; max-height: none; background-color: #fff;
+  background-image: linear-gradient(45deg, #ddd 25%, transparent 25%, transparent 75%, #ddd 75%), linear-gradient(45deg, #ddd 25%, transparent 25%, transparent 75%, #ddd 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
 @media (prefers-reduced-motion: reduce) { #cvUnder { transition: none; } }
-
-/* レイヤーの一覧 */
-.layers { display: flex; flex-direction: column; gap: 6px; }
-.lyr { display: grid; grid-template-columns: auto minmax(0,1fr); grid-template-areas: "vis kind" "blend op" "cl cl"; gap: 5px 10px; align-items: center; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--rule); font-size: 13px; }
-.lyr .vis { grid-area: vis; } .lyr .kind { grid-area: kind; } .lyr select { grid-area: blend; } .lyr .op { grid-area: op; } .lyr .cl { grid-area: cl; }
-.lyr.now { border-color: var(--accent); background: var(--accent-soft); }
-.lyr.clipped { margin-left: 18px; position: relative; }
-.lyr.clipped::before { content: "↳"; position: absolute; left: -15px; top: 6px; color: var(--muted); }
-.lyr .vis { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.lyr .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lyr .kind { font-size: 11px; color: var(--muted); text-align: right; }
-.lyr .op { display: grid; grid-template-columns: auto minmax(0,1fr) 3em; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-.lyr .op output { font-family: var(--f-mono); font-size: 11px; text-align: right; }
-.lyr .cl { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
-.lyr select { font-size: 12px; padding: 2px 4px; }
-
-/* レシピ */
-#recipeCard.off { opacity: .55; }
-.rdesc { margin: 0; font-size: 13px; }
-.rlayers { margin: 0; font-size: 12px; color: var(--muted); }
-.recipe textarea { width: 100%; min-height: 220px; resize: vertical; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; padding: 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); tab-size: 2; }
-.recipe textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.errs { margin: 0; padding-left: 18px; font-size: 12px; color: var(--red); display: flex; flex-direction: column; gap: 3px; }
-.errs:empty { display: none; }
-.errs code { font-family: var(--f-mono); font-size: 11px; background: var(--accent-soft); color: var(--ink); padding: 0 4px; border-radius: 4px; }
-.errs .ok { color: var(--accent); list-style: none; margin-left: -18px; }
 </style>
 
-<div class="wrap">
-  <header>
-    <h1>なぞり描き<span>アトリエ</span></h1>
-    <p>画像から線の始点と終点を見つけ、一本ずつ引いてなぞる。太い所は塗り足し、色はバケツ塗りで完全な単色にする。レイヤーの組み方はレシピで決まり、Python 版の <code>nazori</code> と同じレシピが使える。SVG なら、書いてある線をそのまま引く。</p>
+<div class="app">
+  <header class="appbar" aria-label="操作">
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l3-1 11-11-2-2L5 17l-1 3z" fill="currentColor"/><path d="M15 5l2-2 4 4-2 2z" fill="currentColor" opacity=".55"/></svg>
+      なぞり描き <span class="chip" id="modeChip">画像</span>
+    </div>
+    <button class="tb" id="btnOpen" type="button" title="画像・SVG・レシピの JSON を開く">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg>開く</button>
+    <button class="tb" id="btnSample" type="button" title="見本のウサギ(画像)を描く">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 17l4-5 3 3 2-2 3 4"/></svg>見本</button>
+    <button class="tb" id="btnSvgSample" type="button" title="見本のネコ(SVG)を描く">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg>SVG 見本</button>
+    <span class="sep"></span>
+    <button class="tb primary" id="btnPlay" type="button" data-playing="false" title="再生・一時停止">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg>
+      <span id="btnPlayLabel">再生</span></button>
+    <button class="tb" id="btnRestart" type="button" title="最初から描く">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>最初から</button>
+    <button class="tb" id="btnFinish" type="button" title="完成まで一気に描く">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM13 5l8 7-8 7z" fill="currentColor"/></svg>完成まで</button>
+    <label class="speedctl" for="speed" title="描く速さ">速さ<input type="range" id="speed" min="1" max="10" step="1" value="5"><output id="speedOut">5</output></label>
+    <span class="sep"></span>
+    <button class="tb" id="btnUnder" type="button" aria-pressed="false" title="下絵を透かして重ねる">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><rect x="8" y="8" width="13" height="13" rx="1" stroke-dasharray="2 2"/></svg>下絵</button>
+    <input type="checkbox" id="showUnder" hidden>
+    <span class="grow"></span>
+    <button class="tb" id="btnSave" type="button" title="仕上がりとレイヤーごとの絵を見る">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>見る</button>
+    <button class="tb" id="btnPNG" type="button" title="仕上がりを PNG で保存">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>PNG</button>
+    <button class="tb" id="btnPSD" type="button" title="レイヤーつき PSD で保存">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>PSD</button>
+    <button class="tb" id="btnTheme" type="button" title="明るい・暗い・システムに合わせる を切り替える">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg><span id="themeLabel">自動</span></button>
   </header>
 
-  <div class="main">
-    <section class="desk" aria-label="作画台">
-      <div class="stage-box">
-        <div class="stage" id="stage">
-          <canvas id="cvOut"></canvas>
-          <canvas id="cvUnder"></canvas>
-          <div class="cursor" id="pen" hidden>
-            <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-              <g transform="translate(3 37) rotate(-45)">
-                <path d="M0 0 L7 -4 L7 4 Z" fill="#f1d2a4" stroke="#1c2130" stroke-width="1"/>
-                <path d="M0 0 L2.6 -1.5 L2.6 1.5 Z" fill="#1c2130"/>
-                <rect x="7" y="-4" width="34" height="8" fill="#2b57c9" stroke="#1c2130" stroke-width="1"/>
-                <rect x="7" y="-4" width="34" height="2.6" fill="#5b82e6"/>
-              </g>
-            </svg>
-          </div>
-          <div class="cursor" id="bucket" hidden>
-            <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-              <path d="M14 12 L34 12 L30 36 L18 36 Z" fill="#c8423a" stroke="#1c2130" stroke-width="1.4" stroke-linejoin="round"/>
-              <path d="M16 12 C16 4 32 4 32 12" fill="none" stroke="#1c2130" stroke-width="1.6"/>
-              <path d="M8 30 C8 36 4 38 8 41 C12 38 8 36 8 30 Z" fill="#c8423a" stroke="#1c2130" stroke-width="1"/>
-            </svg>
-          </div>
-          <div class="busy" id="busy" hidden>解析中…</div>
-        </div>
-      </div>
-      <div class="timeline" id="timeline"></div>
-      <div class="status" id="status">見本の絵を読み込んでいます。</div>
-    </section>
-
-    <aside class="shelf" aria-label="道具">
-      <div class="card">
-        <h2>下絵 <span class="modechip" id="modeChip">画像</span></h2>
+  <aside class="panel left" aria-label="下絵とレイヤー">
+    <section class="sect">
+      <h2>下絵</h2>
+      <div class="body">
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="画像を選ぶ">
           <img id="thumb" alt="元の画像">
-          <p><b>画像か SVG を選ぶ・ここに落とす</b>貼り付け(Ctrl+V)でも入る。レシピの JSON を落としてもよい。処理はこのブラウザの中だけで行う。</p>
+          <p><b>画像か SVG を開く・ここに落とす</b>貼り付け(Ctrl+V)でも入る。処理はこのブラウザの中だけ。</p>
         </div>
         <input type="file" id="file" accept="image/*,.svg,.json" hidden>
-        <div class="row"><button id="btnSample" type="button">見本のウサギ(画像)</button><button id="btnSvgSample" type="button">見本のネコ(SVG)</button></div>
         <details class="svgin" id="svgBox">
           <summary>SVG のコードを貼って描く</summary>
           <textarea id="svgCode" spellcheck="false" aria-label="SVG のコード" placeholder="&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 400 400&quot;&gt; … &lt;/svg&gt;"></textarea>
-          <div class="row"><button id="btnSvgDraw" type="button">この SVG を描く</button></div>
-          <p class="note">Claude などに「〇〇を SVG で描いて」と頼んだコードをそのまま貼れる。前後の説明文や ``` が混ざっていてもよい。</p>
+          <div class="row"><button class="btn" id="btnSvgDraw" type="button">この SVG を描く</button></div>
         </details>
       </div>
+    </section>
+    <section class="sect">
+      <h2>レイヤー <small id="layerInfo"></small></h2>
+      <div class="layers" id="layers"></div>
+    </section>
+    <section class="sect">
+      <h2>描く順</h2>
+      <div class="body"><div class="timeline" id="timeline"></div></div>
+    </section>
+  </aside>
 
-      <div class="card recipe" id="recipeCard">
-        <h2>レシピ <small>レイヤーの組み方</small></h2>
+  <main class="view" aria-label="紙">
+    <div class="stage" id="stage">
+      <canvas id="cvOut"></canvas>
+      <canvas id="cvUnder"></canvas>
+      <div class="empty" id="empty" hidden>絵を開くか、ソルバニーの依頼を待っています。</div>
+      <div class="cursor" id="pen" hidden>
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+          <g transform="translate(3 37) rotate(-45)">
+            <path d="M0 0 L7 -4 L7 4 Z" fill="#f1d2a4" stroke="#1c2130" stroke-width="1"/>
+            <path d="M0 0 L2.6 -1.5 L2.6 1.5 Z" fill="#1c2130"/>
+            <rect x="7" y="-4" width="34" height="8" fill="#d24b2a" stroke="#1c2130" stroke-width="1"/>
+            <rect x="7" y="-4" width="34" height="2.6" fill="#ec7a5c"/>
+          </g>
+        </svg>
+      </div>
+      <div class="cursor" id="bucket" hidden>
+        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+          <path d="M14 12 L34 12 L30 36 L18 36 Z" fill="#d24b2a" stroke="#1c2130" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M16 12 C16 4 32 4 32 12" fill="none" stroke="#1c2130" stroke-width="1.6"/>
+          <path d="M8 30 C8 36 4 38 8 41 C12 38 8 36 8 30 Z" fill="#d24b2a" stroke="#1c2130" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="busy" id="busy" hidden>解析中…</div>
+    </div>
+  </main>
+
+  <aside class="panel right" aria-label="設定">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-recipe" aria-controls="pane-recipe" aria-selected="true" type="button">レシピ</button>
+      <button class="tab" role="tab" id="tab-color" aria-controls="pane-color" aria-selected="false" type="button">色</button>
+      <button class="tab" role="tab" id="tab-adv" aria-controls="pane-adv" aria-selected="false" type="button">解析</button>
+    </div>
+
+    <div class="tabpane recipe" role="tabpanel" id="pane-recipe" aria-labelledby="tab-recipe">
+      <div id="recipeCard" class="row" style="flex-direction:column;align-items:stretch;gap:8px">
         <select id="recipe" aria-label="レシピ"></select>
         <p class="rdesc" id="recipeDesc"></p>
         <p class="rlayers" id="recipeLayers"></p>
-        <details id="recipeBox">
-          <summary>レシピを見る・書き換える(JSON)</summary>
-          <div class="body">
-            <textarea id="recipeCode" spellcheck="false" aria-label="レシピの JSON"></textarea>
-            <ul class="errs" id="recipeErrs" aria-live="polite"></ul>
-            <div class="row">
-              <button class="primary" id="btnApply" type="button">このレシピで描く</button>
-              <button id="btnCheck" type="button">確かめる</button>
-              <button id="btnReset" type="button">元に戻す</button>
-            </div>
-            <div class="row">
-              <button id="btnRecipeFile" type="button">ファイルを読む</button>
-              <button id="btnRecipeSave" type="button">JSON を保存</button>
-              <input type="file" id="recipeFile" accept=".json,application/json" hidden>
-            </div>
-            <p class="note">書き方は Python 版と同じ(<code>docs/recipe.md</code>)。select で描く所を選び、draw(lines・hatch・bucket)で描き方を、blend・opacity・clip・mask で重ね方を決める。保存した JSON は <code>nazori draw 絵.png --recipe recipe.json</code> でも使える。</p>
+      </div>
+      <details id="recipeBox">
+        <summary>レシピを見る・書き換える(JSON)</summary>
+        <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <textarea id="recipeCode" spellcheck="false" aria-label="レシピの JSON"></textarea>
+          <ul class="errs" id="recipeErrs" aria-live="polite"></ul>
+          <div class="row">
+            <button class="btn primary" id="btnApply" type="button">このレシピで描く</button>
+            <button class="btn" id="btnCheck" type="button">確かめる</button>
+            <button class="btn" id="btnReset" type="button">元に戻す</button>
           </div>
-        </details>
-      </div>
-
-      <div class="card">
-        <h2>再生</h2>
-        <div class="row">
-          <button class="primary" id="btnPlay" type="button">一時停止</button>
-          <button id="btnRestart" type="button">最初から</button>
-          <button id="btnFinish" type="button">完成まで</button>
-        </div>
-        <label class="ctl" for="speed">速さ<input type="range" id="speed" min="1" max="10" step="1" value="5"><output id="speedOut">5</output></label>
-        <div class="checks"><label><input type="checkbox" id="showUnder">下絵を透かす</label></div>
-      </div>
-
-      <div class="card">
-        <h2>レイヤー <small id="layerInfo"></small></h2>
-        <p class="note">上から順。表示・合成方法・不透明度・クリッピングは、描き直さずに変えられる。</p>
-        <div class="layers" id="layers"></div>
-        <div class="row">
-          <button id="btnSave" type="button">仕上がりとレイヤーを見る</button>
-          <button id="btnPSD" type="button">PSD を保存</button>
-          <button id="btnPNG" type="button">PNG を保存</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>塗りの色 <small id="palInfo"></small></h2>
-        <p class="note">下塗りのバケツの色。RGB の数値を変えると、塗った所もすぐに変わる。</p>
-        <div class="pal" id="pal"></div>
-        <div class="linecol">
-          <span>線の色</span>
-          <select id="lineMode"><option value="orig">下絵の色を拾う</option><option value="mono">単色</option></select>
-          <input type="color" id="lineColor" value="#1c1a24" aria-label="線の単色">
-        </div>
-      </div>
-
-      <div class="card">
-        <details id="adv" open>
-          <summary>解析の設定</summary>
-          <div class="body">
-            <label class="ctl" for="mode">線の拾い方
-              <select id="mode"><option value="line">イラスト(暗い線)</option><option value="edge">写真(輪郭)</option></select><span></span></label>
-            <label class="ctl" for="size">大きさ<input type="range" id="size" min="300" max="900" step="50" value="600"><output id="sizeOut">600</output></label>
-            <label class="ctl" for="sens">線の感度<input type="range" id="sens" min="0" max="100" step="1" value="50"><output id="sensOut">50</output></label>
-            <label class="ctl" for="maxw">線の最大幅<input type="range" id="maxw" min="0" max="24" step="1" value="0"><output id="maxwOut">自動</output></label>
-            <label class="ctl" for="lscale">線の太さ<input type="range" id="lscale" min="20" max="100" step="5" value="60"><output id="lscaleOut">60%</output></label>
-            <label class="ctl" for="overflow">はみ出し<input type="range" id="overflow" min="0" max="5" step="1" value="1"><output id="overflowOut">1px</output></label>
-            <div class="checks"><label><input type="checkbox" id="keepDetails" checked>黒の中の細部を残す(目・白いひげ)</label></div>
-            <label class="ctl" for="kcol">色の数<input type="range" id="kcol" min="2" max="32" step="1" value="12"><output id="kcolOut">12</output></label>
-            <label class="ctl" for="merge">小領域の統合<input type="range" id="merge" min="0" max="100" step="1" value="25"><output id="mergeOut">25</output></label>
-            <p class="note">レシピの <code>$line_scale</code> などは、ここの値に置き換わる(レシピを選ぶと、その params の値が入る)。線の最大幅より太い黒は、線ではなく塗り足しで描く。左端(0)は自動で、線の太さを測って決める。はみ出しは、線が元の線画の外へ出てよい幅。設定を動かすと最初から描き直す。SVG のときは「大きさ」だけを使う。</p>
+          <div class="row">
+            <button class="btn" id="btnRecipeFile" type="button">ファイルを読む</button>
+            <button class="btn" id="btnRecipeSave" type="button">JSON を保存</button>
+            <input type="file" id="recipeFile" accept=".json,application/json" hidden>
           </div>
-        </details>
-      </div>
-    </aside>
-  </div>
+        </div>
+      </details>
+      <p class="note">select で描く所を選び、draw(lines・hatch・bucket)で描き方を、blend・opacity・clip・mask で重ね方を決める。
+        書き方は Python 版と同じ(<code>docs/recipe.md</code>)。保存した JSON は <code>nazori draw 絵.png --recipe recipe.json</code> でも使える。</p>
+    </div>
 
-  <section class="howto" aria-label="しくみ">
-    <div><h3><em>1</em>線を見つけて一本ずつ引く</h3><p>暗い所を拾って細線化し、骨組みの端点と分かれ目を探す。分かれ目では向きのそろう線どうしをつなぎ、長い線から順に、ペンを近くへ運びながら引く。線幅は元の太さから決める。</p></div>
-    <div><h3><em>2</em>細かい所は塗り足す</h3><p>線の最大幅より太い黒(目・太いベタ)は、その形の長い向きに沿って往復の線で塗り足してから、形どおりに塗りつぶす。</p></div>
-    <div><h3><em>3</em>バケツで単色に塗る</h3><p>色を k 平均で数色にまとめ、同じ色のつながった所を一つの領域にする。領域の一番奥から流し込むように塗る。色は RGB で指定できる。</p></div>
-    <div><h3><em>4</em>レシピでレイヤーを組む</h3><p>どこに(select)・どう描き(draw)・どう重ねるか(blend・opacity・clip・mask)を、レイヤーごとに書く。影は「下の絵より暗い所」を乗算で重ね、下塗りにクリッピングするだけ。</p></div>
-    <div><h3><em>SVG</em>書いてある線をそのまま引く</h3><p>SVG は線と塗りが最初から図形として書いてあるので、線を探さない。ファイルの順に線を引き、あとの図形に隠れる部分は描かない。塗りは図形ごとに、書いてある色で奥から流し込む。</p></div>
-  </section>
+    <div class="tabpane" role="tabpanel" id="pane-color" aria-labelledby="tab-color" hidden>
+      <p class="note">下塗りのバケツの色 <span id="palInfo"></span>。RGB の数値を変えると、塗った所もすぐに変わる。</p>
+      <div class="pal" id="pal"></div>
+      <div class="linecol">
+        <span>線の色</span>
+        <select id="lineMode"><option value="orig">下絵の色を拾う</option><option value="mono">単色</option></select>
+        <input type="color" id="lineColor" value="#1c1a24" aria-label="線の単色">
+      </div>
+    </div>
+
+    <div class="tabpane" role="tabpanel" id="pane-adv" aria-labelledby="tab-adv" hidden>
+      <div id="adv" style="display:flex;flex-direction:column;gap:9px">
+        <label class="ctl" for="mode">線の拾い方
+          <select id="mode"><option value="line">イラスト(暗い線)</option><option value="edge">写真(輪郭)</option></select><span></span></label>
+        <label class="ctl" for="size">大きさ<input type="range" id="size" min="300" max="900" step="50" value="600"><output id="sizeOut">600</output></label>
+        <label class="ctl" for="sens">線の感度<input type="range" id="sens" min="0" max="100" step="1" value="50"><output id="sensOut">50</output></label>
+        <label class="ctl" for="maxw">線の最大幅<input type="range" id="maxw" min="0" max="24" step="1" value="0"><output id="maxwOut">自動</output></label>
+        <label class="ctl" for="lscale">線の太さ<input type="range" id="lscale" min="20" max="100" step="5" value="60"><output id="lscaleOut">60%</output></label>
+        <label class="ctl" for="overflow">はみ出し<input type="range" id="overflow" min="0" max="5" step="1" value="1"><output id="overflowOut">1px</output></label>
+        <div class="checks"><label><input type="checkbox" id="keepDetails" checked>黒の中の細部を残す(目・白いひげ)</label></div>
+        <label class="ctl" for="kcol">色の数<input type="range" id="kcol" min="2" max="32" step="1" value="12"><output id="kcolOut">12</output></label>
+        <label class="ctl" for="merge">小領域の統合<input type="range" id="merge" min="0" max="100" step="1" value="25"><output id="mergeOut">25</output></label>
+        <p class="note">レシピの <code>$line_scale</code> などは、ここの値に置き換わる(レシピを選ぶと、その params の値が入る)。
+          線の最大幅より太い黒は、線ではなく塗り足しで描く。0 は自動。動かすと最初から描き直す。SVG のときは「大きさ」だけを使う。</p>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="agentdot" id="agentDot" title="ソルバニーの依頼で描いているとき赤くなる"></span>
+    <div class="status" id="status" role="status">見本の絵を読み込んでいます。</div>
+    <span id="hostInfo"></span>
+  </footer>
 </div>
 
 <div class="modal" id="modal" hidden>
   <div class="in">
     <img id="outImg" alt="仕上がり">
-    <p>右クリック(スマホは長押し)で画像を保存できる。下はレイヤーごとの画像(上から。透明な所は市松模様。マスクはかけ、クリッピングはかけていない)。</p>
+    <p class="note">右クリック(スマホは長押し)で画像を保存できる。下はレイヤーごとの絵(上から。透明な所は市松模様。マスクはかけ、クリッピングはかけていない)。</p>
     <div class="layerimgs" id="layerImgs"></div>
-    <div class="row"><button id="btnClose" type="button">閉じる</button></div>
+    <div class="row"><button class="btn" id="btnClose" type="button">閉じる</button></div>
   </div>
 </div>
 
@@ -342,7 +405,15 @@ const S = {
   layers: [],     // 重なり順(下から)。{ spec, name, items, cv, g, img, dirty, maskCv, count, units }
   actions: [],    // 描く順(order)に並べた手順。各手順は li(レイヤーの番号)を持つ
   ai: 0, playing: false, palette: [], palArea: [], order: null, protect: null, maxW: 0, runId: 0,
+  autoplay: true,   // 計画が終わったら描き始める(ソルバニーの依頼では、呼び出しが決める)
+  waits: { planned: [], done: [] },
 };
+/* 計画が終わる・描き終わるのを待つ(ソルバニーの依頼で使う)。失敗なら reject */
+function waitFor(kind) { return new Promise((resolve, reject) => S.waits[kind].push({ resolve, reject })); }
+function settle(kind, error) {
+  const list = S.waits[kind]; S.waits[kind] = [];
+  for (const w of list) error ? w.reject(error) : w.resolve();
+}
 
 /* ---------- 小道具 ---------- */
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1684,7 +1755,7 @@ async function planImage() {
       ctx.done.set(spec.name, { spec, items });
     }
   } catch (e) {
-    setBusy(null); setStatus('<b>計画できませんでした。</b>' + esc(e.message)); return;
+    setBusy(null); setStatus('<b>計画できませんでした。</b>' + esc(e.message)); settle('planned', e); return;
   }
   // 表示のマスクは、全部のレイヤーを計画したあとで決める(下塗りが残した島などを使えるように)
   const layers = recipe.map(spec => {
@@ -1839,7 +1910,7 @@ function compose() { for (const L of S.layers) flush(L); composeTo(ctxO, S.layer
 function setupStage(W, H) {
   Object.assign(S, { W, H, N: W * H });
   for (const c of [cvUnder, cvOut]) { c.width = W; c.height = H; }
-  stage.style.aspectRatio = W + ' / ' + H;
+  stage.style.aspectRatio = W + ' / ' + H; stage.style.setProperty('--ar', W / H); $('empty').hidden = true;
   S.layers = []; S.actions = []; S.ai = 0;
   ctxO.fillStyle = '#fff'; ctxO.fillRect(0, 0, W, H);
   renderLayerPanel(); renderTimeline(); placeCursor(null);
@@ -1858,7 +1929,8 @@ function install(layers) {
   renderPalette(); renderLayerPanel(); renderTimeline();
   setBusy(null);
   restart();
-  if (reduceMotion) finish(); else play();
+  settle('planned');
+  if (reduceMotion || !S.autoplay) { if (reduceMotion) finish(); } else play();
 }
 
 const LIFT = 5;          // ペンを持ち上げて次へ移る手間
@@ -1904,18 +1976,27 @@ function step(budget) {
   if (S.ai >= A.length) placeCursor(null); else if (lastPt) placeCursor(mode, lastPt);
   updateProgress();
 }
+/* 次のコマ。見えない間(隠れたパネル・裏のタブ)はブラウザが requestAnimationFrame を止めるので、タイマーでも進める
+   (ソルバニーの決まり: ページが描かれない間も呼び出しを進める)。先に来た方で 1 コマ進め、もう片方は取り消す */
+function nextFrame() {
+  let done = false;
+  const run = () => { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(timer); frame(); };
+  const raf = requestAnimationFrame(run), timer = setTimeout(run, 50);
+}
 function frame() {
   if (!S.playing) return;
   step(unitsPerFrame());
-  if (S.ai >= S.actions.length) { pause(); setStatus(doneText()); return; }
-  requestAnimationFrame(frame);
+  if (S.ai >= S.actions.length) { pause(); setStatus(doneText()); settle('done'); return; }
+  nextFrame();
 }
 function play() {
   if (!S.actions.length) return;
   if (S.ai >= S.actions.length) restart();
-  S.playing = true; $('btnPlay').textContent = '一時停止'; requestAnimationFrame(frame);
+  if (S.playing) return;
+  S.playing = true; setPlaying(true); nextFrame();
 }
-function pause() { S.playing = false; $('btnPlay').textContent = '再生'; }
+function pause() { S.playing = false; setPlaying(false); }
+function setPlaying(on) { $('btnPlay').dataset.playing = String(on); $('btnPlayLabel').textContent = on ? '一時停止' : '再生'; }
 function restart() {
   for (const a of S.actions) { a.done = 0; a.snap = null; }
   S.ai = 0; for (const L of S.layers) clearLayer(L);
@@ -1925,6 +2006,7 @@ function finish() {
   pause();
   while (S.ai < S.actions.length) step(1e9);
   setStatus(doneText());
+  settle('done');
 }
 const UNIT = { lines: '本', hatch: '手', bucket: '領域' };
 function doneText() {
@@ -2037,11 +2119,11 @@ function sanitizeSVG(root) {
 
 function loadSVGText(text) {
   const src = extractSVG(text);
-  if (!src) { setStatus('SVG が見つかりませんでした。&lt;svg で始まり &lt;/svg&gt; で終わるコードを貼ってください。'); return; }
+  if (!src) { setStatus('SVG が見つかりませんでした。&lt;svg で始まり &lt;/svg&gt; で終わるコードを貼ってください。'); settle('planned', new Error('SVG が見つかりません(<svg で始まり </svg> で終わる内容を渡す)')); return; }
   const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
   const root = doc.documentElement;
   if (doc.getElementsByTagName('parsererror').length || !root || root.localName !== 'svg') {
-    setStatus('SVG として読めませんでした。タグの閉じ忘れや、属性の引用符を確かめてください。'); return;
+    setStatus('SVG として読めませんでした。タグの閉じ忘れや、属性の引用符を確かめてください。'); settle('planned', new Error('SVG として読めません(タグの閉じ忘れや引用符を確かめる)')); return;
   }
   sanitizeSVG(root);
   S.svgText = new XMLSerializer().serializeToString(root);
@@ -2183,7 +2265,7 @@ async function analyzeSVG() {
     }
     items.push(it);
   }
-  if (!items.length) { setBusy(null); setStatus('描ける図形(path・rect・circle など)が見つかりませんでした。'); return; }
+  if (!items.length) { setBusy(null); setStatus('描ける図形(path・rect・circle など)が見つかりませんでした。'); settle('planned', new Error('描ける図形(path・rect・circle など)がありません')); return; }
 
   setBusy('重なりを調べています…'); await tick(); if (run !== S.runId) return;
   // 手前の図形から順に「覆い」を積み、各線の見える所と、各塗りの起点を決める
@@ -2335,7 +2417,7 @@ function renderLayerPanel() {
       <label class="vis"><input type="checkbox" id="${id}v" ${sp.visible ? 'checked' : ''}><span class="nm">${esc(L.name)}</span></label>
       <span class="kind">${{ lines: '線', hatch: '塗り足し', bucket: 'バケツ' }[sp.draw]}${L.maskCv ? '・マスク' : ''}</span>
       <select id="${id}b" aria-label="${esc(L.name)}の合成方法">${BLENDS.map(b => `<option value="${b}" ${b === sp.blend ? 'selected' : ''}>${{ normal: '通常', multiply: '乗算', screen: 'スクリーン', add: '加算' }[b]}</option>`).join('')}</select>
-      <label class="op">不透明度<input type="range" id="${id}o" min="0" max="100" step="5" value="${Math.round(sp.opacity * 100)}"><output id="${id}oo">${Math.round(sp.opacity * 100)}%</output></label>
+      <label class="op" title="不透明度"><input type="range" aria-label="${esc(L.name)}の不透明度" id="${id}o" min="0" max="100" step="5" value="${Math.round(sp.opacity * 100)}"><output id="${id}oo">${Math.round(sp.opacity * 100)}%</output></label>
       <label class="cl"><input type="checkbox" id="${id}c" ${sp.clip ? 'checked' : ''} ${li === 0 ? 'disabled' : ''}>下にクリッピング</label>`;
     box.appendChild(row);
     $(id + 'v').addEventListener('change', e => { sp.visible = e.target.checked; compose(); });
@@ -2469,6 +2551,7 @@ let dlApi = null;
 const dlReady = window.claude && typeof window.claude.use === 'function'
   ? window.claude.use('downloads').then(d => { dlApi = d; }).catch(() => {}) : Promise.resolve();
 async function download(blob, name) {
+  if (S.saveHook) return S.saveHook(blob, name);   // ソルバニーの中: 会話の作業フォルダに書く
   if (window.claude) await dlReady;
   if (dlApi) {
     if (/\.psd$/i.test(name)) {
@@ -2582,20 +2665,132 @@ window.addEventListener('resize', () => {
   else placeCursor('fill', a.seed);
 });
 
-// 試験と自動化のための入口(画面の操作と同じことをする)
+/* ---------- 画面の小物: タブ・テーマ・開く・下絵 ---------- */
+document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(t => {
+    const on = t === tab; t.setAttribute('aria-selected', String(on)); $(t.getAttribute('aria-controls')).hidden = !on;
+  });
+}));
+const THEMES = ['auto', 'light', 'dark'], THEME_LABEL = { auto: '自動', light: '明るい', dark: '暗い' };
+function applyTheme(t) {
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  $('themeLabel').textContent = THEME_LABEL[t];
+  try { localStorage.setItem('nazori-theme', t); } catch (e) { /* 残せなくてもよい */ }
+}
+let theme = 'auto';
+try { theme = THEMES.includes(localStorage.getItem('nazori-theme')) ? localStorage.getItem('nazori-theme') : 'auto'; } catch (e) { /* 既定 */ }
+applyTheme(theme);
+$('btnTheme').addEventListener('click', () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; applyTheme(theme); });
+$('btnOpen').addEventListener('click', () => $('file').click());
+$('btnUnder').addEventListener('click', () => {
+  const on = !$('showUnder').checked; $('showUnder').checked = on; $('btnUnder').setAttribute('aria-pressed', String(on));
+  $('showUnder').dispatchEvent(new Event('change'));
+});
+
+/* ---------- 外からの操作口 window.nazori(ソルバニーのページ web/host.js と試験が使う) ---------- */
+/* 元の絵との色の違いの平均(CIELAB での距離。Python 版の delta_e と同じ) */
+function deltaE() {
+  if (!S.src || S.vector || !S.layers.length) return null;
+  const d = finalCanvas().getContext('2d').getImageData(0, 0, S.W, S.H).data, src = S.src;
+  let sum = 0;
+  for (let i = 0; i < S.N; i++) {
+    const j = i * 4, a = rgb2lab(src[j], src[j + 1], src[j + 2]), b = rgb2lab(d[j], d[j + 1], d[j + 2]);
+    sum += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  }
+  return Math.round(sum / S.N * 100) / 100;
+}
+function layerSummary() {
+  return S.layers.map(L => ({ name: L.name, draw: L.spec.draw, items: L.count, blend: L.spec.blend, opacity: L.spec.opacity,
+    clip: !!L.spec.clip, visible: L.spec.visible, mask: !!L.maskCv }));
+}
+function paletteSummary() {
+  const total = S.palArea.reduce((a, b) => a + b, 0) || 1;
+  return S.palette.map((c, k) => ({ index: k + 1, rgb: c.slice(), hex: toHex(c), share: Math.round(S.palArea[k] / total * 10000) / 10000 }));
+}
+async function drawWith(trigger, opt = {}) {
+  S.autoplay = opt.play !== false;
+  const planned = waitFor('planned');
+  await trigger();
+  await planned;
+}
+function setLayerProps(name, props) {
+  const L = S.layers.find(x => x.name === name);
+  if (!L) throw new Error(`「${name}」というレイヤーはありません(レイヤー: ${S.layers.map(x => x.name).join(', ')})`);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'opacity') { if (!isNum(v) || v < 0 || v > 1) throw new Error('opacity は 0〜1 の数'); }
+    else if (k === 'blend') { if (!BLENDS.includes(v)) throw new Error(`blend は ${BLENDS.join(' / ')} のどれか`); }
+    else if (k === 'clip') { if (typeof v !== 'boolean') throw new Error('clip は true か false'); if (v && S.layers[0] === L) throw new Error('一番下のレイヤーはクリッピングできません'); }
+    else if (k === 'visible') { if (typeof v !== 'boolean') throw new Error('visible は true か false'); }
+    else throw new Error(`「${k}」は変えられません(変えられるのは opacity・blend・clip・visible)`);
+  }
+  Object.assign(L.spec, props);
+  renderLayerPanel(); compose();
+}
+function setColor(index, rgb) {
+  if (!Number.isInteger(index) || index < 1 || index > S.palette.length) throw new Error(`色の番号は 1〜${S.palette.length}`);
+  if (!isRGB(rgb)) throw new Error('色は [R, G, B](0〜255 の整数)');
+  S.palette[index - 1] = rgb.slice();
+  renderPalette();
+  repaintWhere(L => L.items.some(it => it.type === 'fill' || it.type === 'vfill'));
+}
+function setLineColor(rgb) {
+  if (rgb == null) $('lineMode').value = 'orig';
+  else { if (!isRGB(rgb)) throw new Error('線の色は [R, G, B](0〜255 の整数)か null'); $('lineMode').value = 'mono'; $('lineColor').value = toHex(rgb); }
+  repaintWhere(L => L.spec.draw !== 'bucket');
+}
+const pngBlob = c => new Promise(r => c.toBlob(r, 'image/png'));
+/* 書き出す物: 完成画像・線とベタだけ・レイヤーつき PSD・色見本・使ったレシピ(Python 版の出力フォルダと同じ名前) */
+async function outputs() {
+  if (!S.layers.length) throw new Error('まだ何も描いていません');
+  const fin = finalCanvas(), comp = fin.getContext('2d').getImageData(0, 0, S.W, S.H).data;
+  const lineLayers = S.layers.filter(L => (L.spec.draw === 'lines' || L.spec.draw === 'hatch') && L.spec.color !== 'bright');
+  const lc = mkCanvas(S.W, S.H); composeTo(lc.getContext('2d'), lineLayers);
+  const layers = S.layers.map(L => ({ name: L.name, rgba: layerImage(L).getContext('2d').getImageData(0, 0, S.W, S.H).data,
+    blend: L.spec.blend, opacity: L.spec.opacity, clip: !!L.spec.clip, visible: L.spec.visible }));
+  const json = v => new Blob([JSON.stringify(v, null, 2) + '\n'], { type: 'application/json' });
+  return {
+    'final.png': await pngBlob(fin), 'lines.png': await pngBlob(lc), 'layers.psd': psdBytes(layers, comp),
+    'palette.json': json({ colors: paletteSummary() }),
+    'recipe.json': json(S.vector ? { recipe_version: 1, params: {}, layers: SVG_RECIPE } : { ...S.recipe, params: uiParams() }),
+  };
+}
+
 window.nazori = {
-  RECIPES, validateRecipe, state: S,
-  useRecipe: key => { useRecipe(key, RECIPES[key].recipe); },
-  useRecipeDoc: doc => { useRecipe('custom', normalizeRecipe(doc)); },
-  drawImageURL: url => loadImg(url).then(im => setSource(im, url)),
-  drawSVG: text => loadSVGText(text),
-  finish, ready: () => !$('busy').hidden ? false : S.actions.length > 0,
+  RECIPES, validateRecipe, state: S, normalizeRecipe,
+  useRecipe: key => { if (!RECIPES[key]) throw new Error(`レシピ「${key}」はありません(${Object.keys(RECIPES).join(', ')})`); useRecipe(key, RECIPES[key].recipe); },
+  useRecipeDoc: doc => {
+    const d = normalizeRecipe(doc), errs = validateRecipe(d);
+    if (errs.length) { const e = new Error('レシピに間違いがあります'); e.details = errs; throw e; }
+    useRecipe('custom', d);
+  },
+  recipe: () => JSON.parse(JSON.stringify(S.recipe)),
+  setParams: p => setUiParams({ ...uiParams(), ...(p || {}) }),
+  params: () => uiParams(),
+  /* 描く: 読み込んで計画が終わるまで待つ。opt.play が false なら描き始めない */
+  drawImageURL: (url, opt) => drawWith(() => loadImg(url).then(im => setSource(im, url)), opt),
+  drawSVG: (text, opt) => drawWith(() => loadSVGText(text), opt),
+  redraw: opt => drawWith(() => { if (S.vector) analyzeSVG(); else if (S.img) planImage(); else throw new Error('まだ何も描いていません'); }, opt),
+  done: () => S.layers.length && S.ai >= S.actions.length ? Promise.resolve() : waitFor('done'),
+  play, pause, restart, finish,
+  setSpeed: n => { $('speed').value = Math.max(1, Math.min(10, Math.round(n))); $('speedOut').textContent = $('speed').value; },
+  ready: () => !$('busy').hidden ? false : S.actions.length > 0,
+  progress: () => ({ step: S.ai, total: S.actions.length, playing: S.playing, finished: S.actions.length > 0 && S.ai >= S.actions.length,
+    layer: S.actions[S.ai] ? S.layers[S.actions[S.ai].li].name : null }),
+  info: () => ({ source: S.vector ? 'svg' : (S.img ? 'image' : null), width: S.W, height: S.H, recipe: S.recipeKey,
+    params: uiParams(), max_width_px: S.maxW, layers: layerSummary(), palette: paletteSummary() }),
+  layers: layerSummary, palette: paletteSummary, deltaE,
+  setLayer: setLayerProps, setColor, setLineColor, outputs,
   finalPNG: () => finalCanvas().toDataURL('image/png'),
-  layers: () => S.layers.map(L => ({ name: L.name, draw: L.spec.draw, items: L.count, blend: L.spec.blend, opacity: L.spec.opacity, clip: !!L.spec.clip, visible: L.spec.visible, mask: !!L.maskCv })),
+  /* ソルバニーのページが呼ぶ: 保存の行き先(作業フォルダ)と、状態の行の表示 */
+  setHost: ({ save, label } = {}) => { S.saveHook = save || null; $('hostInfo').textContent = label || ''; },
+  setAgent: on => $('agentDot').classList.toggle('on', !!on),
 };
 
 const params0 = new URLSearchParams(location.search);
-useRecipe(RECIPES[params0.get('recipe')] ? params0.get('recipe') : 'default', RECIPES[RECIPES[params0.get('recipe')] ? params0.get('recipe') : 'default'].recipe);
-if (params0.get('auto') !== '0') { const c0 = sampleCanvas(); setSource(c0, c0.toDataURL()); }
+const startRecipe = RECIPES[params0.get('recipe')] ? params0.get('recipe') : 'default';
+useRecipe(startRecipe, RECIPES[startRecipe].recipe);
+if (params0.get('embed') === 'host') {   // ソルバニーの中: 見本は描かず、依頼を待つ
+  $('empty').hidden = false; setStatus('ソルバニーの依頼を待っています。');
+} else if (params0.get('auto') !== '0') { const c0 = sampleCanvas(); setSource(c0, c0.toDataURL()); }
 })();
 </script>

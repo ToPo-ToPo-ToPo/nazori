@@ -1,0 +1,302 @@
+[
+ {
+  "name": "draw",
+  "description": "作業フォルダの nazori/ の中の画像(PNG・JPEG など)か SVG を、人が描くように一本ずつ描き直す。描く様子は人が画面で見る。描き終わったら nazori/<name>/ に final.png・lines.png・layers.psd・palette.json・recipe.json・result.json を書き、結果(レイヤーごとの数・色見本・元の絵との色の差 delta_e)と完成画像を返す。nazori/ の外のファイル(人が渡した uploads/ の画像など)は読めないので、先に run で nazori/ へ写す。SVG は書いてある線と塗りをそのまま描く(レシピと params は使わない。size だけ効く)",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "作業フォルダの中のパス(例 nazori/cat.png)。nazori/ を省くと nazori/ の中を見る"
+    },
+    "recipe": {
+     "description": "レシピ(レイヤーの組み方)。同梱の名前(recipe_list)か、レシピそのもの(JSON のオブジェクト)。既定 default。陰影のある絵は shade",
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object"
+      }
+     ]
+    },
+    "params": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "解析の設定(書かなければレシピの params、なければ既定)",
+     "properties": {
+      "line_scale": {
+       "type": "number",
+       "minimum": 0.2,
+       "maximum": 1,
+       "description": "線を元の太さの何倍で引くか。既定 0.6。線が太い・重い → 0.45"
+      },
+      "sens": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100,
+       "description": "線の感度。既定 50。線が途切れる → 65、ゴミを拾う → 35"
+      },
+      "colors": {
+       "type": "integer",
+       "minimum": 2,
+       "maximum": 32,
+       "description": "下塗りの色の数。既定 12"
+      },
+      "merge": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100,
+       "description": "小さな領域をまとめる強さ。既定 25。細かい色が消える → 8"
+      },
+      "max_width": {
+       "type": "number",
+       "minimum": 0,
+       "description": "線の最大幅(px)。これより太い黒はベタ。0 で自動(既定)"
+      },
+      "overflow": {
+       "type": "number",
+       "minimum": -1,
+       "description": "線が元の線からはみ出してよい幅(px)。-1 で制限なし。既定 1"
+      },
+      "keep_details": {
+       "type": "boolean",
+       "description": "黒の中の細部(目・白いひげ)を残す。既定 true"
+      },
+      "mode": {
+       "type": "string",
+       "enum": [
+        "line",
+        "edge"
+       ],
+       "description": "line: イラスト(既定)/ edge: 写真の輪郭"
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 300,
+       "maximum": 900,
+       "description": "長い辺(px)。既定 600"
+      }
+     }
+    },
+    "speed": {
+     "description": "描く速さ。1〜10 の数(既定 6。大きいほど速い)か \"instant\"(描く様子を見せずに仕上げる)。人が急ぎたいと言ったら上げる",
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      {
+       "type": "string",
+       "enum": [
+        "instant"
+       ]
+      }
+     ]
+    },
+    "line_color": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       },
+       "minItems": 3,
+       "maxItems": 3
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "線を一色にする [R, G, B]。null で元の絵の色"
+    },
+    "name": {
+     "type": "string",
+     "description": "書き出すフォルダの名前(既定は元の絵の名前)"
+    }
+   }
+  }
+ },
+ {
+  "name": "look",
+  "description": "今の絵の見せ方だけを変える(解析し直さない。すぐ終わる): 下塗りの色(色見本の番号)、レイヤーの不透明度・合成方法・クリッピング・表示、線の色。変えたあと nazori/<name>/ に書き直し、完成画像を返す。線の太さ・感度・色の数などを変えるときは draw をやり直す",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "colors": {
+     "type": "array",
+     "description": "下塗りの色を変える。index は色見本の番号(1 から。result の palette)",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "index",
+       "rgb"
+      ],
+      "properties": {
+       "index": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "rgb": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 255
+        },
+        "minItems": 3,
+        "maxItems": 3
+       }
+      }
+     }
+    },
+    "layers": {
+     "type": "array",
+     "description": "レイヤーの見せ方を変える。name はレイヤーの名前(result の layers)",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "opacity": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "blend": {
+        "type": "string",
+        "enum": [
+         "normal",
+         "multiply",
+         "screen",
+         "add"
+        ]
+       },
+       "clip": {
+        "type": "boolean"
+       },
+       "visible": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "line_color": {
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       },
+       "minItems": 3,
+       "maxItems": 3
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "線を一色にする [R, G, B]。null で元の絵の色"
+    }
+   }
+  }
+ },
+ {
+  "name": "status",
+  "description": "今の画面の様子: 描いている物、進み具合、レイヤー、色見本、今の絵(画像)",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {}
+  }
+ },
+ {
+  "name": "playback",
+  "description": "描く様子の再生を操作する(人がもう一度見たい・止めてほしい・急いでほしいと言ったとき)",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "play",
+      "pause",
+      "restart",
+      "finish"
+     ],
+     "description": "既定 play"
+    },
+    "speed": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 10
+    }
+   }
+  }
+ },
+ {
+  "name": "recipe_list",
+  "description": "使えるレシピ(レイヤーの組み方)の一覧。名前・説明・レイヤーの並び(下から)",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {}
+  }
+ },
+ {
+  "name": "recipe_show",
+  "description": "レシピの中身(JSON)。書き換えて自分のレシピを作る元にする",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "name"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "recipe_validate",
+  "description": "レシピを確かめる。間違いを場所(path)つきで全部返す。draw に渡す前に使う",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "recipe"
+   ],
+   "properties": {
+    "recipe": {
+     "description": "レシピそのもの(JSON のオブジェクト)か、同梱の名前か、nazori/ の中の JSON のパス",
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object"
+      }
+     ]
+    }
+   }
+  }
+ }
+]

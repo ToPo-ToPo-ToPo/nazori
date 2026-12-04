@@ -72,6 +72,8 @@ print(result.files["final"], result.metrics["delta_e"])
   `nazori draw 絵.png --recipe recipe.json` でもそのまま使える
 - レイヤーごとに表示・合成方法・不透明度・クリッピングを、描き直さずに変えられる。PSD と PNG で保存できる
 - SVG を貼ると、書いてある線と塗りをそのまま描く
+- 画面の並びと色は SolidCAD に合わせた(上に操作の帯、左に下絵とレイヤー、真ん中に紙、右にレシピ・色・解析の設定、
+  下に状態の行。明るい・暗いはシステムに合わせ、帯のボタンで切り替えられる)。外の字やファイルは読まない
 
 レシピを足したり変えたりしたら、ブラウザ版の写しを書き直す(試験はずれていると失敗する):
 
@@ -81,8 +83,16 @@ uv run python web/sync_recipes.py
 
 ## AI エージェントから使う
 
-- **ソルバニー**: このリポジトリを道具の置き場(`tools_dir`)に置くと、会話ごとに「道具」として入れられる。
-  手順書は `skills/nazori/SKILL.md`
+- **ソルバニー**: このリポジトリは、そのままソルバニーの道具のリポジトリになる。ソルバニーの `config.toml` の `tool_repos` に足す:
+
+  ```toml
+  tool_repos = ["https://github.com/ToPo-ToPo-ToPo/nazori"]
+  ```
+
+  頭脳が依頼に合わせて会話に入れる(初めては人に確かめてから取ってくる)。入れると、描く様子がソルバニーの画面の
+  右のパネルに出る(画面の道具。`page.toml`・`tools.json`・`web/host.html`)。頭脳が使う道具は `draw`・`look`・`status`・
+  `playback`・`recipe_list`・`recipe_show`・`recipe_validate`。読み書きするのは会話の作業フォルダの `nazori/` の中だけで、
+  描いた物は `nazori/<名前>/` に、コマンドの出力と同じ名前で書く。手順書は `skills/nazori/SKILL.md`
 - **Claude Code など**: `skills/nazori/` をスキルの置き場に置く(またはリポジトリごと作業フォルダに入れる)。
   コマンドは `uv run --project <このリポジトリ> nazori … --json`
 - **MCP で道具を受け取るエージェント**(Claude Desktop など): 追加の部品 `mcp` を入れると、同じ道具を MCP の窓口
@@ -125,7 +135,8 @@ uv run --extra mcp pytest tests/test_mcp.py   # MCP の包み(部品がなけれ
 | `test_svg.py` | SVG をそのまま描く(Chromium で描いた絵との比較) |
 | `test_skill.py` | 手順書と例のレシピが、今のコマンドとレシピに合っているか |
 | `test_mcp.py` | MCP の包み(追加の部品 `mcp` がなければ飛ばす) |
-| `test_web.py` | ブラウザ版(node と Playwright がなければ飛ばす) |
+| `test_web.py` | ブラウザ版(node と Playwright がなければ飛ばす)と、ソルバニーの画面の道具の定義 |
+| `test_solbunnee.py` | 本物のソルバニーのページのサーバーとブラウザで、画面の道具を通す(`SOLBUNNY_SRC` にソルバニーの写しを渡したときだけ) |
 
 試験の絵(`tests/data/`)は `tests/data/make_data.py` が図形を並べて描いたもの(黒猫・雨の町・陰影のある絵)と、
 自分で書いた SVG(`cat.svg`)。描き方をわざと変えたときは `uv run python tests/make_golden.py` で基準画像を
@@ -144,7 +155,8 @@ src/nazori/
   export/  png・psd・video
   recipes/ 同梱のレシピ(JSON)
 skills/nazori/  エージェント向けの手順書と例
-web/            ブラウザ版(nazori.html)と、レシピの写しを書き込む sync_recipes.py
+web/            ブラウザ版(nazori.html)、ソルバニーの画面の道具のページ(host.html・host.js)、レシピの写しを書き込む sync_recipes.py
+page.toml・tools.json  ソルバニーの画面の道具の定義
 docs/           レシピの書き方
 ```
 
