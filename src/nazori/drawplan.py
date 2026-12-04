@@ -64,6 +64,13 @@ def decode_mask(m: dict, W: int, H: int) -> np.ndarray:
     return out
 
 
+def mask_of(pix, width: int, height: int) -> np.ndarray:
+    """画素の番号の並び(なぞり描きの塗り Patch・BetaFill の pix)を、2 値の配列(H×W)にする。"""
+    m = np.zeros(int(width) * int(height), bool)
+    m[np.asarray(pix, np.int64)] = True
+    return m.reshape(int(height), int(width))
+
+
 def encode_gray_png(a: np.ndarray) -> dict:
     """0..1 の配列を 8bit グレーの PNG(base64)にする。レイヤーのマスク用。"""
     import cv2
@@ -114,6 +121,10 @@ class DrawPlan:
         self.doc["steps"].append({"layer": layer, "stroke": {"points": pts, "color": [int(v) for v in color]}})
         return self
 
+    def dot(self, layer: str, x: float, y: float, size: float, color) -> DrawPlan:
+        """点を 1 つ打つ(点描など)。size は点の直径(px)。長さのほとんど無い線として描く。"""
+        return self.stroke(layer, [x, x + 0.01], [y, y], size, color)
+
     def fill(self, layer: str, *, mask: np.ndarray | None = None, polygon: list | None = None, color=None,
              ci: int | None = None, alpha: float = 1.0, seed: tuple[float, float] | None = None) -> DrawPlan:
         """バケツの塗り。形は mask(2 値の H×W)か polygon(輪の並び。輪は [[x, y], ...])。色は color か ci(色見本の番号)。"""
@@ -135,6 +146,11 @@ class DrawPlan:
             f["seed"] = [round(float(seed[0]), 2), round(float(seed[1]), 2)]
         self.doc["steps"].append({"layer": layer, "fill": f})
         return self
+
+    @property
+    def steps(self) -> int:
+        """今までに足した手順の数(多すぎると重くなる。目安は数千まで)。"""
+        return len(self.doc["steps"])
 
     def to_dict(self) -> dict:
         return self.doc
@@ -164,12 +180,11 @@ def from_plan(plan) -> DrawPlan:
         if isinstance(it, Stroke):
             d.stroke(name, it.xs, it.ys, it.ws, it.color)
         else:
-            m = np.zeros(W * H, bool)
-            m[it.pix] = True
+            m = mask_of(it.pix, W, H)
             if isinstance(it, Patch) and it.ci is not None:
-                d.fill(name, mask=m.reshape(H, W), ci=it.ci, alpha=it.alpha, seed=it.seed)
+                d.fill(name, mask=m, ci=it.ci, alpha=it.alpha, seed=it.seed)
             else:
-                d.fill(name, mask=m.reshape(H, W), color=it.color, alpha=getattr(it, "alpha", 1.0), seed=it.seed)
+                d.fill(name, mask=m, color=it.color, alpha=getattr(it, "alpha", 1.0), seed=it.seed)
     return d
 
 

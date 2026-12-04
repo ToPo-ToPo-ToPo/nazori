@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 import nazori
-from nazori.drawplan import DrawPlan
+from nazori.drawplan import DrawPlan, mask_of
 
 
 def hatch_strokes(mask: np.ndarray, angle_deg: float, spacing: float, step: float = 2.0):
@@ -47,15 +47,13 @@ def main(src_path: str, out_path: str) -> None:
     for s in lines.items:                                   # 1) 線画
         d.stroke("線画", s.xs, s.ys, s.ws, s.color)
     for pt in base.items:                                   # 2) 下塗り
-        m = np.zeros(W * H, bool)
-        m[pt.pix] = True
-        d.fill("下塗り", mask=m.reshape(H, W), ci=pt.ci, seed=pt.seed)
+        d.fill("下塗り", mask=mask_of(pt.pix, W, H), ci=pt.ci, seed=pt.seed)
     gray = img.astype(float) @ [0.299, 0.587, 0.114]       # 3) 暗い所ほど斜線を重ねる
     for limit, angle, spacing in ((170, 45, 7), (120, -45, 6), (80, 0, 5)):
         for xs, ys in hatch_strokes(gray < limit, angle, spacing):
             d.stroke("鉛筆", xs, ys, 1.2, (90, 90, 100))
     d.save(out_path)
-    print(out_path, len(d.doc["steps"]), "手順")
+    print(out_path, d.steps, "手順")
 
 
 if __name__ == "__main__":
