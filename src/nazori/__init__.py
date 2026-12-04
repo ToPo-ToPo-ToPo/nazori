@@ -24,11 +24,12 @@ from nazori.layers.plan import analyze
 from nazori.layers.recipe import DEFAULT_RECIPE, RECIPES, SHADE_RECIPE
 from nazori.model import Params, Plan
 from nazori.render import Result, delta_e, render
+from nazori import drawplan  # noqa: E402  描く計画の JSON(エージェントが書いた描き方)
 
 plan = analyze  # 公開の名前は plan(解析して計画を作る)
 
 __all__ = [
     "DEFAULT_RECIPE", "RECIPES", "SHADE_RECIPE", "NazoriError", "Painter", "Params", "Plan", "Result", "__version__",
-    "analyze", "delta_e", "fit", "load_image", "plan", "recipes", "render", "sample_image", "save_png", "save_psd",
+    "analyze", "delta_e", "drawplan", "fit", "load_image", "plan", "recipes", "render", "sample_image", "save_png", "save_psd",
     "write_video",
 ]

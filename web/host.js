@@ -85,6 +85,19 @@ async function ready() {
 // 元の絵を読み込んで計画する(s.kind が svg なら SVG をそのまま描く)
 async function load(s, opt) {
   const bytes = await readOrFail(s.source);
+  if (s.kind === "plan") {          // 描く計画の JSON(エージェントが書いた描き方)
+    let doc;
+    try { doc = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error(`${s.source} を JSON として読めません: ${e.message}`); }
+    const errors = nz.validateDrawPlan(doc);
+    if (errors.length) { const e = new Error("描く計画に間違いがあります"); e.details = errors; throw e; }
+    const o = { ...opt };
+    if (s.image) {
+      const ext = s.image.split(".").pop().toLowerCase();
+      o.source = blobURL(await readOrFail(s.image), IMAGE_TYPES[ext] || "image/png");
+    }
+    await nz.drawPlan(doc, o);
+    return;
+  }
   if (s.kind === "svg") {
     if (s.params && s.params.size) nz.setParams({ size: s.params.size });
     await nz.drawSVG(new TextDecoder().decode(bytes), opt);
@@ -127,8 +140,9 @@ async function finishAndSave(extra) {
   }
   const info = nz.info();
   const result = {
-    ok: true, input: { path: session.source, kind: session.kind, width: info.width, height: info.height },
-    recipe: session.kind === "svg" ? "svg" : info.recipe, params: session.kind === "svg" ? {} : info.params,
+    ok: true, input: { path: session.source, kind: session.kind, width: info.width, height: info.height,
+                       ...(session.image ? { source: session.image } : {}) },
+    recipe: session.kind === "image" ? info.recipe : session.kind, params: session.kind === "image" ? info.params : {},
     layers: info.layers, palette: info.palette,
     metrics: { delta_e: nz.deltaE(), max_width_px: info.max_width_px },
     files: { ...files, result: dir + "result.json" }, ...(extra || {}),
@@ -175,6 +189,24 @@ async function draw(a) {
   return await finishAndSave();
 }
 
+// 描く計画の JSON(nazori-plan/1)を描く。エージェントが Python(nazori.drawplan)で書いた独自の描き方を、描く様子として見せる
+async function play(a) {
+  const source = inDir(a.path);
+  if (!source.endsWith(".json")) throw new Error(`描く計画は JSON のファイルです(今: ${source})。画像は draw で描く`);
+  const s = { source, kind: "plan", name: a.name || stem(source).replace(/\.plan$/, "") };
+  if (a.source) s.image = inDir(a.source);
+  const opt = playOpt(a.speed);
+  try {
+    await load(s, opt);
+  } catch (e) {
+    if (e.details) return { content: [{ type: "text", text: JSON.stringify({ ok: false, errors: e.details }, null, 1) }], isError: true };
+    throw e;
+  }
+  if (!opt.play) nz.finish();
+  session = s;
+  return await finishAndSave();
+}
+
 async function look(a) {
   if (!session) throw new Error("まだ何も描いていません。先に draw で描いてください");
   for (const c of a.colors || []) nz.setColor(c.index, c.rgb);
@@ -189,6 +221,7 @@ async function look(a) {
 async function call(name, a) {
   switch (name) {
     case "draw": return await draw(a);
+    case "play": return await play(a);
     case "look": return await look(a);
     case "status": {
       const info = nz.info();

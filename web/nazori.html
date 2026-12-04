@@ -1777,6 +1777,12 @@ const SVG_RECIPE = [
 function makeLayer(spec, items, live = false) {
   const cv = mkCanvas(S.W, S.H), g = cv.getContext('2d', { willReadFrequently: !live });
   const px = items.some(it => it.type === 'fill' || it.type === 'patch');
+  const vec = items.some(it => it.type !== 'fill' && it.type !== 'patch');
+  if (px && vec) {   // 塗りと線が混ざるレイヤー(描く計画の JSON): 塗りの画素の上に、線のキャンバスを重ねて見せる
+    const vcv = mkCanvas(S.W, S.H);
+    return { spec, name: spec.name, items, cv, cg: g, vcv, g: vcv.getContext('2d'), img: g.createImageData(S.W, S.H),
+             dirty: false, maskCv: null, live, mixed: true };
+  }
   return { spec, name: spec.name, items, cv, g, img: px ? g.createImageData(S.W, S.H) : null, dirty: false, maskCv: null, live };
 }
 function maskCanvasOf(m) {
@@ -1790,8 +1796,15 @@ function finishedLayer(lp) {
   if (!lp.cache) { lp.cache = makeLayer(lp.spec, lp.items); for (const it of lp.items) paintItem(lp.cache, it, Infinity); flush(lp.cache); }
   return lp.cache;
 }
-function flush(L) { if (L.img && L.dirty) { L.g.putImageData(L.img, 0, 0); L.dirty = false; } }
-function clearLayer(L) { L.g.clearRect(0, 0, S.W, S.H); if (L.img) { L.img.data.fill(0); L.dirty = false; } }
+function flush(L) {
+  if (L.mixed) { L.cg.putImageData(L.img, 0, 0); L.cg.drawImage(L.vcv, 0, 0); L.dirty = false; return; }
+  if (L.img && L.dirty) { L.g.putImageData(L.img, 0, 0); L.dirty = false; }
+}
+function clearLayer(L) {
+  L.g.clearRect(0, 0, S.W, S.H);
+  if (L.img) { L.img.data.fill(0); L.dirty = false; }
+  if (L.mixed) L.cg.clearRect(0, 0, S.W, S.H);
+}
 
 /* 線の色。「線の色: 単色」は、元の絵の色を拾う線(lines・hatch で color が source)だけに効く */
 function strokeColor(L, s) {
@@ -1828,8 +1841,13 @@ function paintPixels(L, a, from, to) {
     const c = S.palette[a.r.ci], ord = S.order, st = a.r.start;
     for (let t = from; t < to; t++) { const j = ord[st + t] * 4; d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255; }
   } else {
-    const c = a.color, pix = a.pix;
-    for (let t = from; t < to; t++) { const j = pix[t] * 4; d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255; }
+    const c = a.ci != null ? S.palette[a.ci] : a.color, pix = a.pix, al = a.alpha ?? 1;
+    if (al >= 1) for (let t = from; t < to; t++) { const j = pix[t] * 4; d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255; }
+    else for (let t = from; t < to; t++) {   // 半透明の塗りは、それまでに塗った色(なければ紙の白)に重ねる
+      const j = pix[t] * 4, base = d[j + 3] > 0;
+      for (let ch = 0; ch < 3; ch++) d[j + ch] = Math.round((base ? d[j + ch] : 255) * (1 - al) + c[ch] * al);
+      d[j + 3] = 255;
+    }
   }
   L.dirty = true;
 }
@@ -1849,7 +1867,7 @@ function paintBetaFill(L, a) {
 function paintVFill(L, a, r, useSnap) {
   const g = L.g;
   if (useSnap && a.snap) g.putImageData(a.snap, a.bbox[0], a.bbox[1]);
-  const c = S.palette[a.ci], mt = a.m;
+  const c = a.ci != null ? S.palette[a.ci] : a.color, mt = a.m;
   g.save();
   if (r !== Infinity) { g.beginPath(); g.arc(a.seed[0], a.seed[1], Math.max(0.5, r), 0, Math.PI * 2); g.clip(); }
   g.setTransform(mt.a, mt.b, mt.c, mt.d, mt.e, mt.f);
@@ -1916,22 +1934,26 @@ function setupStage(W, H) {
   renderLayerPanel(); renderTimeline(); placeCursor(null);
 }
 /* 計画したレイヤーを画面に置き、最初から描く */
-function install(layers) {
+/* sequence があれば、その順に描く(描く計画の JSON。レイヤーをまたいでよい)。無ければレイヤーの order の順に、レイヤーごとに */
+function install(layers, sequence) {
   S.layers = layers;
-  for (const L of layers) L.live = true;
-  const order = layers.map((L, i) => i).sort((a, b) => layers[a].spec.order - layers[b].spec.order || a - b);
-  S.actions = [];
-  for (const li of order) {
-    const L = layers[li];
-    L.start = S.actions.length; L.count = L.items.length;
-    for (const it of L.items) { it.li = li; S.actions.push(it); }
+  layers.forEach((L, li) => { L.live = true; L.idx = []; L.count = L.items.length; for (const it of L.items) it.li = li; });
+  if (sequence) S.actions = sequence.slice();
+  else {
+    const order = layers.map((L, i) => i).sort((a, b) => layers[a].spec.order - layers[b].spec.order || a - b);
+    S.actions = order.flatMap(li => layers[li].items);
   }
+  S.actions.forEach((it, k) => layers[it.li].idx.push(k));   // レイヤーごとの、描く順の番号(小さい順)
+  for (const L of layers) L.start = L.idx.length ? L.idx[0] : S.actions.length;
   renderPalette(); renderLayerPanel(); renderTimeline();
   setBusy(null);
   restart();
   settle('planned');
   if (reduceMotion || !S.autoplay) { if (reduceMotion) finish(); } else play();
 }
+
+/* そのレイヤーで描き終えた手順の数 */
+function doneIn(L) { let n = 0; for (const k of L.idx) { if (k < S.ai) n++; else break; } return n; }
 
 const LIFT = 5;          // ペンを持ち上げて次へ移る手間
 const FILL_RATE = 55;    // 1 単位で塗れる画素数
@@ -2016,7 +2038,7 @@ function doneText() {
 /* 一枚を、今の進み具合まで描き直す(色見本や線の色を変えたとき) */
 function repaint(li) {
   const L = S.layers[li]; clearLayer(L);
-  for (let k = L.start; k < L.start + L.count; k++) {
+  for (const k of L.idx) {
     if (k > S.ai) break;
     const a = S.actions[k];
     if (k < S.ai) paintItem(L, a, Infinity);
@@ -2127,7 +2149,7 @@ function loadSVGText(text) {
   }
   sanitizeSVG(root);
   S.svgText = new XMLSerializer().serializeToString(root);
-  S.vector = true; S.img = null; $('modeChip').textContent = 'SVG';
+  S.vector = true; S.kind = 'svg'; S.img = null; $('modeChip').textContent = 'SVG';
   if (S.svgURL) URL.revokeObjectURL(S.svgURL);
   S.svgURL = URL.createObjectURL(new Blob([S.svgText], { type: 'image/svg+xml' }));
   $('thumb').src = S.svgURL;
@@ -2350,6 +2372,161 @@ function drawSegs(g, s, a, b) {
   }
 }
 
+/* ---------- 描く計画の JSON(nazori-plan/1)。エージェントが Python で書いた独自の描き方を、描く様子として見せる ----------
+   形と決まりは Python 版の nazori/drawplan.py と同じ(間違いの場所も同じに返す) */
+const PLAN_FORMAT = 'nazori-plan/1', PLAN_MAX = 4096, PLAN_DRAWS = ['lines', 'hatch', 'bucket'];
+const isInt = v => Number.isInteger(v);
+function validateDrawPlan(doc) {
+  const errs = [], err = (path, message) => { if (errs.length < 100) errs.push({ path, message }); };
+  if (!isObj(doc)) { err('', '描く計画は JSON のオブジェクトにしてください'); return errs; }
+  if (doc.format !== PLAN_FORMAT) err('format', `format は "${PLAN_FORMAT}" にしてください`);
+  for (const k of ['width', 'height']) if (!(isInt(doc[k]) && doc[k] >= 8 && doc[k] <= PLAN_MAX)) err(k, `${k} は 8〜${PLAN_MAX} の整数(画素)にしてください`);
+  let pal = doc.palette ?? [];
+  if (!Array.isArray(pal) || !pal.every(isRGB)) { err('palette', 'palette は [R, G, B](0〜255 の整数)の並びにしてください'); pal = []; }
+  let layers = doc.layers;
+  const names = new Map();
+  if (!Array.isArray(layers) || !layers.length) { err('layers', 'layers にレイヤーを 1 つ以上並べてください(下から順に)'); layers = []; }
+  layers.forEach((ly, i) => {
+    const at = `layers[${i}]`;
+    if (!isObj(ly)) { err(at, 'レイヤーはオブジェクトにしてください'); return; }
+    const nm = ly.name;
+    if (typeof nm !== 'string' || !nm) err(`${at}.name`, 'name は空でない文字列にしてください');
+    else if (names.has(nm)) err(`${at}.name`, `「${nm}」は layers[${names.get(nm)}] と同じ名前です`);
+    else names.set(nm, i);
+    if (!PLAN_DRAWS.includes(ly.draw ?? 'bucket')) err(`${at}.draw`, `draw は ${PLAN_DRAWS.join(' / ')} のどれかにしてください`);
+    if (!BLENDS.includes(ly.blend ?? 'normal')) err(`${at}.blend`, `blend は ${BLENDS.join(' / ')} のどれかにしてください`);
+    const op = ly.opacity ?? 1;
+    if (!(isNum(op) && op >= 0 && op <= 1)) err(`${at}.opacity`, 'opacity は 0〜1 の数にしてください');
+    for (const b of ['clip', 'visible']) if (b in ly && typeof ly[b] !== 'boolean') err(`${at}.${b}`, `${b} は true か false にしてください`);
+    if (ly.clip === true && i === 0) err(`${at}.clip`, '一番下のレイヤーはクリッピングできません');
+    if ('mask' in ly && !(isObj(ly.mask) && typeof ly.mask.png === 'string')) err(`${at}.mask`, 'mask は {"png": "<base64 の PNG>"} にしてください');
+    for (const k of Object.keys(ly).filter(k => !['name', 'draw', 'blend', 'opacity', 'clip', 'visible', 'mask'].includes(k)).sort()) err(`${at}.${k}`, `「${k}」という項目はありません`);
+  });
+  let steps = doc.steps;
+  if (!Array.isArray(steps) || !steps.length) { err('steps', 'steps に描く手順を 1 つ以上並べてください'); steps = []; }
+  const pt3 = p => Array.isArray(p) && p.length === 3 && p.every(isNum), pt2 = p => Array.isArray(p) && p.length === 2 && p.every(isNum);
+  steps.forEach((st, i) => {
+    const at = `steps[${i}]`;
+    if (!isObj(st)) { err(at, '手順はオブジェクトにしてください'); return; }
+    if (!names.has(st.layer)) err(`${at}.layer`, `「${st.layer}」というレイヤーはありません`);
+    const kinds = ['stroke', 'fill'].filter(k => k in st);
+    if (kinds.length !== 1) { err(at, '手順には stroke か fill のどちらか 1 つを書いてください'); return; }
+    const body = st[kinds[0]];
+    if (!isObj(body)) { err(`${at}.${kinds[0]}`, 'オブジェクトにしてください'); return; }
+    if (kinds[0] === 'stroke') {
+      const pts = body.points;
+      if (!(Array.isArray(pts) && pts.length && pts.every(pt3))) err(`${at}.stroke.points`, 'points は [x, y, 太さ] の並び(1 つ以上)にしてください');
+      else if (pts.some(p => p[2] <= 0)) err(`${at}.stroke.points`, '太さは 0 より大きくしてください');
+      if (!isRGB(body.color)) err(`${at}.stroke.color`, 'color は [R, G, B](0〜255 の整数)にしてください');
+      return;
+    }
+    if (('mask' in body) === ('polygon' in body)) err(`${at}.fill`, '形は mask か polygon のどちらか 1 つを書いてください');
+    else if ('mask' in body) {
+      const m = body.mask;
+      if (!(isObj(m) && Array.isArray(m.bbox) && m.bbox.length === 4 && m.bbox.every(isInt) && m.bbox[2] > 0 && m.bbox[3] > 0 && typeof m.bits === 'string')) {
+        err(`${at}.fill.mask`, 'mask は {"bbox": [x0, y0, w, h], "bits": "<base64>"} にしてください');
+      }
+    } else {
+      const poly = body.polygon;
+      if (!(Array.isArray(poly) && poly.length && poly.every(r => Array.isArray(r) && r.length >= 3 && r.every(pt2)))) {
+        err(`${at}.fill.polygon`, 'polygon は輪の並び(輪は 3 点以上の [x, y])にしてください');
+      }
+    }
+    if (('color' in body) === ('ci' in body)) err(`${at}.fill`, '色は color か ci のどちらか 1 つを書いてください');
+    else if ('color' in body && !isRGB(body.color)) err(`${at}.fill.color`, 'color は [R, G, B](0〜255 の整数)にしてください');
+    else if ('ci' in body && !(isInt(body.ci) && body.ci >= 0 && body.ci < pal.length)) err(`${at}.fill.ci`, `ci は palette の番号(0〜${pal.length - 1})にしてください`);
+    const a = body.alpha ?? 1;
+    if (!(isNum(a) && a > 0 && a <= 1)) err(`${at}.fill.alpha`, 'alpha は 0 より大きく 1 以下の数にしてください');
+    if (body.seed != null && !pt2(body.seed)) err(`${at}.fill.seed`, 'seed は [x, y] にしてください');
+  });
+  return errs;
+}
+
+/* {bbox, bits}(行ごとに 1 画素 1 bit、上の bit から)を、紙の中の画素の番号の並びにする */
+function decodeMaskBits(m) {
+  const [x0, y0, w, h] = m.bbox, bin = atob(m.bits), out = [];
+  for (let k = 0; k < w * h; k++) {
+    if (!((bin.charCodeAt(k >> 3) >> (7 - (k & 7))) & 1)) continue;
+    const x = x0 + k % w, y = y0 + ((k / w) | 0);
+    if (x >= 0 && y >= 0 && x < S.W && y < S.H) out.push(y * S.W + x);
+  }
+  return out;
+}
+/* 輪の並びを、偶奇で塗った画素の番号の並びにする(Python 版と同じく塗り潰しの形に) */
+function polygonPixels(rings) {
+  const c = mkCanvas(S.W, S.H), g = c.getContext('2d', { willReadFrequently: true }), path = new Path2D();
+  for (const r of rings) { path.moveTo(r[0][0], r[0][1]); for (const p of r.slice(1)) path.lineTo(p[0], p[1]); path.closePath(); }
+  g.fill(path, 'evenodd');
+  const d = g.getImageData(0, 0, S.W, S.H).data, out = [];
+  for (let i = 0; i < S.N; i++) if (d[i * 4 + 3] > 127) out.push(i);
+  return out;
+}
+/* レイヤーのマスク(8bit グレーの PNG。白が見せる所)を、不透明度のマスクのキャンバスにする */
+async function maskFromPNG(b64) {
+  const im = await loadImg('data:image/png;base64,' + b64), c = mkCanvas(S.W, S.H), g = c.getContext('2d');
+  g.drawImage(im, 0, 0, S.W, S.H);
+  const img = g.getImageData(0, 0, S.W, S.H);
+  for (let i = 0; i < S.N; i++) { img.data[i * 4 + 3] = img.data[i * 4]; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 0; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+/* 描く計画を読み、レイヤーと描く順を組んで描き始める。opt.source は元の絵の URL(あれば元の絵との色の差を出す) */
+async function loadDrawPlan(doc, opt = {}) {
+  const run = ++S.runId;
+  pause();
+  const errs = validateDrawPlan(doc);
+  if (errs.length) {
+    setStatus('<b>描く計画に間違いがあります。</b>' + esc(errs.slice(0, 3).map(e => `${e.path}: ${e.message}`).join(' / ')));
+    const e = new Error(`描く計画に ${errs.length} か所の間違いがあります`); e.details = errs; settle('planned', e); return;
+  }
+  const W = doc.width, H = doc.height;
+  S.vector = false; S.kind = 'plan'; S.img = null; S.planDoc = doc; S.hasSource = !!opt.source;
+  $('modeChip').textContent = '計画';
+  setupStage(W, H);
+  ctxU.fillStyle = '#fff'; ctxU.fillRect(0, 0, W, H);
+  if (opt.source) {
+    try { const im = await loadImg(opt.source); if (run !== S.runId) return; ctxU.drawImage(im, 0, 0, W, H); $('thumb').src = opt.source; }
+    catch (e) { S.hasSource = false; }
+  }
+  S.src = ctxU.getImageData(0, 0, W, H).data;
+  S.palette = (doc.palette || []).map(c => c.slice());
+  const area = S.palette.map(() => 0);
+  setBusy('描く計画を読んでいます…'); await tick(); if (run !== S.runId) return;
+  const specs = resolveRecipe(doc.layers.map(({ mask, ...ly }) => ({ draw: 'bucket', ...ly, select: 'all' })), PARAM_DEFAULTS);
+  const index = new Map(doc.layers.map((ly, i) => [ly.name, i])), items = doc.layers.map(() => []), sequence = [];
+  for (const st of doc.steps) {
+    const li = index.get(st.layer);
+    let item;
+    if (st.stroke) {
+      let pts = st.stroke.points;
+      if (pts.length === 1) pts = [pts[0], [pts[0][0] + 0.01, pts[0][1], pts[0][2]]];
+      const n = pts.length, xs = new Float32Array(n), ys = new Float32Array(n), ws = new Float32Array(n);
+      let len = 0;
+      pts.forEach((p, k) => { xs[k] = p[0]; ys[k] = p[1]; ws[k] = p[2]; if (k) len += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]); });
+      item = { type: 'stroke', xs, ys, ws, n, len, color: st.stroke.color.slice(), done: 0 };
+    } else {
+      const f = st.fill, pix = f.mask ? decodeMaskBits(f.mask) : polygonPixels(f.polygon);
+      if (!pix.length) continue;
+      let sx, sy;
+      if (f.seed) [sx, sy] = f.seed;
+      else { sx = 0; sy = 0; for (const u of pix) { sx += u % W; sy += (u / W) | 0; } sx /= pix.length; sy /= pix.length; }
+      const d2 = u => (u % W - sx) ** 2 + (((u / W) | 0) - sy) ** 2;
+      const ord = Int32Array.from(pix).sort((a, b) => d2(a) - d2(b));   // 起点から近い順に流し込む
+      if (f.ci != null) area[f.ci] += ord.length;
+      item = { type: 'patch', pix: ord, seed: [sx, sy], color: f.color ? f.color.slice() : null, ci: f.ci ?? null,
+               alpha: f.alpha ?? 1, len: ord.length, done: 0 };
+    }
+    items[li].push(item); sequence.push(item);
+    if (sequence.length % 200 === 0) { await tick(); if (run !== S.runId) return; }
+  }
+  const layers = specs.map((sp, i) => makeLayer(sp, items[i]));
+  for (let i = 0; i < layers.length; i++) if (doc.layers[i].mask) layers[i].maskCv = await maskFromPNG(doc.layers[i].mask.png);
+  if (run !== S.runId) return;
+  S.palArea = area; S.maxW = 0;
+  install(layers, sequence);
+}
+
 /* ---------- 画面の更新 ---------- */
 function setBusy(t) { const b = $('busy'); if (t) { b.textContent = t; b.hidden = false; } else b.hidden = true; }
 function setStatus(html) { $('status').innerHTML = html; }
@@ -2377,26 +2554,28 @@ function renderTimeline() {
 let lastActive = -2, lastLayer = -2;
 function updateProgress() {
   S.layers.forEach((L, li) => {
-    const done = Math.max(0, Math.min(L.count, S.ai - L.start));
+    const done = doneIn(L);
     const unit = S.vector && L.spec.draw === 'bucket' ? '図形' : UNIT[L.spec.draw];
     const n = $('ph' + li + 'n'); if (!n) return;
     n.textContent = `${done} / ${L.count} ${unit}`;
-    $('ph' + li + 'b').style.width = (L.count ? done / L.count * 100 : (S.ai >= L.start && S.actions.length ? 100 : 0)) + '%';
-    $('ph' + li).classList.toggle('now', S.ai >= L.start && S.ai < L.start + L.count);
+    $('ph' + li + 'b').style.width = (L.count ? done / L.count * 100 : (S.actions.length && S.ai >= S.actions.length ? 100 : 0)) + '%';
+    $('ph' + li).classList.toggle('now', !!S.actions[S.ai] && S.actions[S.ai].li === li);
   });
   const a = S.actions[S.ai];
   let active = -1;
   if (a) {
     const L = S.layers[a.li], nm = `<b>${esc(L.name)}</b> `, sp = L.spec;
-    if (a.type === 'fill' || a.type === 'vfill') {
-      active = a.type === 'fill' ? a.r.ci : a.ci;
-      const c = S.palette[active], area = a.type === 'fill' ? a.len : a.area;
+    const ci = a.type === 'fill' ? a.r.ci : a.ci;
+    if (a.type === 'fill' || ((a.type === 'vfill' || a.type === 'patch') && ci != null)) {
+      active = ci;
+      const c = S.palette[active], area = a.type === 'vfill' ? a.area : a.len;
       setStatus(`${nm}色 ${active + 1}: RGB(${c[0]}, ${c[1]}, ${c[2]}) を ${area.toLocaleString()} 画素の${a.type === 'vfill' ? '図形' : '領域'}へ`);
-    } else if (a.type === 'patch') {
-      setStatus(`${nm}RGB(${a.color.join(', ')}) を ${a.len.toLocaleString()} 画素へ` + (sp.blend !== 'normal' ? `(${sp.blend} で重ねる)` : ''));
+    } else if (a.type === 'patch' || a.type === 'vfill') {
+      const area = a.type === 'vfill' ? a.area : a.len;
+      setStatus(`${nm}RGB(${a.color.join(', ')}) を ${area.toLocaleString()} 画素へ` + (sp.blend !== 'normal' ? `(${sp.blend} で重ねる)` : ''));
     } else if (a.type === 'bfill') setStatus(`${nm}塗り足した塊を、形どおりに塗りつぶしています`);
     else if (sp.draw === 'hatch') setStatus(`${nm}往復の線で塗り足しています`);
-    else setStatus(`${nm}${S.ai - L.start + 1} 本目(長さ ${Math.round(a.len)} px)`);
+    else setStatus(`${nm}${doneIn(L) + 1} 本目(長さ ${Math.round(a.len)} px)`);
     if (a.li !== lastLayer) { lastLayer = a.li; document.querySelectorAll('.lyr').forEach(el => el.classList.toggle('now', +el.dataset.li === a.li)); }
   } else if (lastLayer !== -1) { lastLayer = -1; document.querySelectorAll('.lyr').forEach(el => el.classList.remove('now')); }
   if (active !== lastActive) {
@@ -2432,7 +2611,7 @@ function renderPalette() {
   const box = $('pal'); box.innerHTML = '';
   const total = S.palArea.reduce((a, b) => a + b, 0) || 1;
   $('palInfo').textContent = S.palette.length + ' 色';
-  const refill = () => repaintWhere(L => L.items.some(it => it.type === 'fill' || it.type === 'vfill'));
+  const refill = () => repaintWhere(L => L.items.some(it => it.type === 'fill' || it.type === 'vfill' || it.ci != null));
   S.palette.forEach((c, k) => {
     const row = document.createElement('div'); row.className = 'sw';
     const col = document.createElement('input'); col.type = 'color'; col.value = toHex(c); col.id = 'pc' + k; col.setAttribute('aria-label', `色 ${k + 1}`);
@@ -2573,14 +2752,18 @@ function savePSD() {
 
 /* ---------- 下絵の読み込み ---------- */
 function setSource(drawable, thumbURL) {
-  S.img = drawable; S.vector = false; $('modeChip').textContent = '画像';
+  S.img = drawable; S.vector = false; S.kind = 'image'; S.hasSource = true; $('modeChip').textContent = '画像';
   $('thumb').src = thumbURL || (drawable.toDataURL ? drawable.toDataURL() : drawable.src);
   $('recipeCard').classList.remove('off');
   planImage();
 }
 function loadFile(file) {
   if (file && (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name))) { file.text().then(loadSVGText); return; }
-  if (file && (file.type === 'application/json' || /\.json$/i.test(file.name))) { file.text().then(loadRecipeText); return; }
+  if (file && (file.type === 'application/json' || /\.json$/i.test(file.name))) {
+    file.text().then(t => { let d = null; try { d = JSON.parse(t); } catch (e) { /* レシピとして読む */ }
+      if (d && d.format === PLAN_FORMAT) loadDrawPlan(d); else loadRecipeText(t); });
+    return;
+  }
   if (!file || !file.type.startsWith('image/')) { setStatus('画像のファイルを選んでください(PNG・JPEG など)。'); return; }
   const url = URL.createObjectURL(file);
   const im = new Image();
@@ -2593,7 +2776,7 @@ function loadRecipeText(text) {
   const doc = checkEdited();
   if (doc) { useRecipe('custom', doc); redo(); }
 }
-const redo = () => { if (S.vector) analyzeSVG(); else if (S.img) planImage(); };
+const redo = () => { if (S.vector) analyzeSVG(); else if (S.img) planImage(); else if (S.kind === 'plan') loadDrawPlan(S.planDoc); };
 
 /* ---------- つなぎこみ ---------- */
 $('btnPlay').addEventListener('click', () => S.playing ? pause() : play());
@@ -2690,7 +2873,7 @@ $('btnUnder').addEventListener('click', () => {
 /* ---------- 外からの操作口 window.nazori(ソルバニーのページ web/host.js と試験が使う) ---------- */
 /* 元の絵との色の違いの平均(CIELAB での距離。Python 版の delta_e と同じ) */
 function deltaE() {
-  if (!S.src || S.vector || !S.layers.length) return null;
+  if (!S.src || S.vector || !S.layers.length || !S.hasSource) return null;
   const d = finalCanvas().getContext('2d').getImageData(0, 0, S.W, S.H).data, src = S.src;
   let sum = 0;
   for (let i = 0; i < S.N; i++) {
@@ -2731,7 +2914,7 @@ function setColor(index, rgb) {
   if (!isRGB(rgb)) throw new Error('色は [R, G, B](0〜255 の整数)');
   S.palette[index - 1] = rgb.slice();
   renderPalette();
-  repaintWhere(L => L.items.some(it => it.type === 'fill' || it.type === 'vfill'));
+  repaintWhere(L => L.items.some(it => it.type === 'fill' || it.type === 'vfill' || it.ci != null));
 }
 function setLineColor(rgb) {
   if (rgb == null) $('lineMode').value = 'orig';
@@ -2751,7 +2934,8 @@ async function outputs() {
   return {
     'final.png': await pngBlob(fin), 'lines.png': await pngBlob(lc), 'layers.psd': psdBytes(layers, comp),
     'palette.json': json({ colors: paletteSummary() }),
-    'recipe.json': json(S.vector ? { recipe_version: 1, params: {}, layers: SVG_RECIPE } : { ...S.recipe, params: uiParams() }),
+    ...(S.kind === 'plan' ? { 'plan.json': json(S.planDoc) }
+      : { 'recipe.json': json(S.vector ? { recipe_version: 1, params: {}, layers: SVG_RECIPE } : { ...S.recipe, params: uiParams() }) }),
   };
 }
 
@@ -2769,6 +2953,9 @@ window.nazori = {
   /* 描く: 読み込んで計画が終わるまで待つ。opt.play が false なら描き始めない */
   drawImageURL: (url, opt) => drawWith(() => loadImg(url).then(im => setSource(im, url)), opt),
   drawSVG: (text, opt) => drawWith(() => loadSVGText(text), opt),
+  /* 描く計画の JSON を描く。opt.source は元の絵の URL(元の絵との色の差を出すとき) */
+  drawPlan: (doc, opt = {}) => drawWith(() => loadDrawPlan(doc, opt), opt),
+  validateDrawPlan,
   redraw: opt => drawWith(() => { if (S.vector) analyzeSVG(); else if (S.img) planImage(); else throw new Error('まだ何も描いていません'); }, opt),
   done: () => S.layers.length && S.ai >= S.actions.length ? Promise.resolve() : waitFor('done'),
   play, pause, restart, finish,
@@ -2776,7 +2963,7 @@ window.nazori = {
   ready: () => !$('busy').hidden ? false : S.actions.length > 0,
   progress: () => ({ step: S.ai, total: S.actions.length, playing: S.playing, finished: S.actions.length > 0 && S.ai >= S.actions.length,
     layer: S.actions[S.ai] ? S.layers[S.actions[S.ai].li].name : null }),
-  info: () => ({ source: S.vector ? 'svg' : (S.img ? 'image' : null), width: S.W, height: S.H, recipe: S.recipeKey,
+  info: () => ({ source: S.kind || null, width: S.W, height: S.H, recipe: S.recipeKey,
     params: uiParams(), max_width_px: S.maxW, layers: layerSummary(), palette: paletteSummary() }),
   layers: layerSummary, palette: paletteSummary, deltaE,
   setLayer: setLayerProps, setColor, setLineColor, outputs,

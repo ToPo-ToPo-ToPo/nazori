@@ -92,7 +92,9 @@ class Plan:
     palette: list[list[int]] = field(default_factory=list)   # 下塗り(select: all のバケツ)の色見本
     pal_area: list[int] = field(default_factory=list)
     max_width: float = 0
-    source_kind: str = "image"   # image(画像をなぞった)/ svg(SVG をそのまま描いた)
+    source_kind: str = "image"   # image(画像をなぞった)/ svg(SVG をそのまま描いた)/ drawplan(描く計画の JSON)
+    # 描く順(レイヤーの番号, そのレイヤーの中の番号)の並び。無ければ、レイヤーの order の順に、レイヤーごとにまとめて描く
+    sequence: list[tuple[int, int]] | None = None
 
 
 LIFT = 5          # ペンを持ち上げて次へ移る手間
