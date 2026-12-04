@@ -109,8 +109,14 @@ def test_web_draws_plans_like_python(tmp_path, sources):
     from test_drawplan import BAD, small
 
     from nazori import drawplan
+    from test_drawplan import run_example
     cat = drawplan.from_plan(nazori.plan(sources["blackcat"], nazori.Params(), recipe=nazori.RECIPES["shade"]))
-    paths = {"cat": cat.save(tmp_path / "cat.plan.json"), "small": small().save(tmp_path / "small.plan.json")}
+    mixed = small()
+    mixed.fill("線画", polygon=[[[5, 5], [15, 5], [15, 12], [5, 12]]], color=(0, 200, 0))   # 線と塗りが混ざるレイヤー
+    mixed.stroke("線画", [5, 15], [8, 8], 2, (255, 255, 255))
+    run_example("drawplan_watercolor", tmp_path, DATA / "shaded.png")                       # 半透明の重ね塗り
+    paths = {"cat": cat.save(tmp_path / "cat.plan.json"), "small": small().save(tmp_path / "small.plan.json"),
+             "mixed": mixed.save(tmp_path / "mixed.plan.json"), "watercolor": tmp_path / "drawplan_watercolor.plan.json"}
     out = _browser({"validatePlans": [doc for doc, _ in BAD] + [cat.to_dict()],
                     "plans": [{"path": str(p), "out": str(tmp_path / f"{k}.png")} for k, p in paths.items()]}, tmp_path)
     for (doc, _), got in zip(BAD, out["validatePlans"]):
@@ -122,9 +128,9 @@ def test_web_draws_plans_like_python(tmp_path, sources):
             [(lp.name, len(lp.items), lp.spec["blend"], lp.spec["clip"], lp.mask is not None) for lp in want.layers]
         py = finish(want).compose(show_cursor=False).astype(int)
         js = read_png(tmp_path / f"{k}.png").astype(int)
-        if k == "cat":
-            assert np.abs(py - js).mean() < 3                        # 違いは線の縁のなめらかさだけ
+        if k in ("cat", "watercolor"):
+            assert np.abs(py - js).mean() < 3, k                     # 違いは線の縁のなめらかさだけ
         else:                                                        # 小さな紙は線の縁が目立つので、線から離れた所を比べる
-            for y, x in ((2, 2), (27, 5), (2, 37), (27, 35)):
-                assert np.abs(py[y, x] - js[y, x]).max() <= 2, (y, x)
+            for y, x in ((2, 2), (27, 5), (2, 37), (27, 35)) + (((11, 7), (11, 13), (8, 10)) if k == "mixed" else ()):
+                assert np.abs(py[y, x] - js[y, x]).max() <= 2, (k, y, x)
 

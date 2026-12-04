@@ -103,15 +103,81 @@ def test_play_command(cli, tmp_path):
     assert cli("play", tmp_path / "none.json", "--out-dir", tmp_path / "n")[0] == 3
 
 
-def test_pencil_example_runs(tmp_path):
-    """手順書の例(独自の描き方): 線画と下塗りに、鉛筆の斜線を乗算・クリッピングで足す。"""
+EXAMPLES = Path(__file__).parents[1] / "skills" / "nazori" / "examples"
+
+
+def run_example(name: str, tmp_path, *args, **kw):
+    """手順書の例を動かし、書き出した計画を読む(間違いがあれば load が止める)。"""
     import importlib.util
-    spec = importlib.util.spec_from_file_location("pencil", Path(__file__).parents[1] / "skills/nazori/examples/drawplan_pencil.py")
+    spec = importlib.util.spec_from_file_location(name, EXAMPLES / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    out = tmp_path / "p.plan.json"
-    mod.main(str(DATA / "town.png"), str(out))
-    doc = drawplan.load(out)
-    pencil = next(ly for ly in doc["layers"] if ly["name"] == "鉛筆")
+    out = tmp_path / f"{name}.plan.json"
+    mod.main(*map(str, args), str(out), **kw)
+    return drawplan.load(out)
+
+
+def layer_of(doc, name):
+    return next(ly for ly in doc["layers"] if ly["name"] == name)
+
+
+def count(doc, layer, kind=None):
+    return sum(1 for s in doc["steps"] if s["layer"] == layer and (kind is None or kind in s))
+
+
+def test_every_example_is_tested():
+    tested = {"drawplan_basics", "drawplan_stipple", "drawplan_sketch", "drawplan_watercolor", "drawplan_brush", "drawplan_pencil"}
+    assert {p.stem for p in EXAMPLES.glob("drawplan_*.py")} == tested
+
+
+def test_example_basics(tmp_path):
+    doc = run_example("drawplan_basics", tmp_path)
+    assert (doc["width"], doc["height"]) == (480, 320) and len(doc["palette"]) == 5
+    assert layer_of(doc, "影")["clip"] is True and count(doc, "線画", "stroke") == 3
+    img = finish(drawplan.to_plan(doc)).compose(show_cursor=False).astype(int)
+    assert np.abs(img[40, 40] - (190, 225, 242)).max() <= 2                 # 空
+    assert np.abs(img[178, 172] - (90, 110, 150)).max() <= 2                # 窓の枠
+    assert np.abs(img[187, 182] - (245, 235, 215)).max() <= 2               # 窓の真ん中は穴(壁の色)
+    assert img[190, 240].sum() < np.array([245, 235, 215]).sum()            # 家の右側は影で暗い
+
+
+def test_example_stipple(tmp_path):
+    doc = run_example("drawplan_stipple", tmp_path, DATA / "shaded.png", count=500)
+    assert count(doc, "点", "stroke") == 500
+    ys = [s["stroke"]["points"][0][1] for s in doc["steps"]]
+    assert all(b // 8 >= a // 8 for a, b in zip(ys, ys[1:]))               # 上から下へ(8 px の帯ごと)
+
+
+def test_example_sketch(tmp_path, sources):
+    doc = run_example("drawplan_sketch", tmp_path, DATA / "town.png")
+    first = [s["layer"] for s in doc["steps"][:5]]
+    assert first == ["下書き"] * 5 and doc["steps"][-1]["layer"] == "線画"
+    assert count(doc, "下書き") == count(doc, "線画")                       # 同じ線を二度使う
+
+
+def test_example_watercolor(tmp_path):
+    doc = run_example("drawplan_watercolor", tmp_path, DATA / "shaded.png")
+    alphas = [s["fill"].get("alpha", 1) for s in doc["steps"] if s["layer"] == "水彩"]
+    assert alphas and all(a < 1 for a in alphas) and len(alphas) > 40       # 半透明を重ねる
+    assert count(doc, "色鉛筆", "stroke") > 20
+
+
+def test_example_brush(tmp_path):
+    doc = run_example("drawplan_brush", tmp_path, DATA / "blackcat.png")
+    ws = [p[2] for s in doc["steps"] if s["layer"] == "筆" for p in s["stroke"]["points"]]
+    assert max(ws) > 3 * min(ws)                                            # 筆圧で太さが変わる
+    assert all(abs(c[0] - c[1]) <= 4 for c in doc["palette"])               # 色見本は墨の濃淡
+
+
+def test_example_pencil(tmp_path):
+    doc = run_example("drawplan_pencil", tmp_path, DATA / "town.png")
+    pencil = layer_of(doc, "鉛筆")
     assert pencil["blend"] == "multiply" and pencil["clip"] is True
-    assert sum(1 for s in doc["steps"] if s["layer"] == "鉛筆") > 50
+    assert count(doc, "鉛筆") > 50 and "mask" in layer_of(doc, "線画")
+
+
+def test_mask_of_and_dot():
+    m = drawplan.mask_of([0, 5, 11], 4, 3)
+    assert m.shape == (3, 4) and m.sum() == 3 and m[1, 1] and m[2, 3]
+    d = DrawPlan(10, 10).layer("点", draw="lines").dot("点", 5, 5, 3, (1, 2, 3))
+    assert d.steps == 1 and len(d.to_dict()["steps"][0]["stroke"]["points"]) == 2

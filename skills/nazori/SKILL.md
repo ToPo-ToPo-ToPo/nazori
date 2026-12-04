@@ -37,8 +37,19 @@ description: イラストの画像や SVG を、人が描くように線・ベ�
 **独自の描き方をその場で作る**(なぞり描きの解析やレシピで足りないとき。例: 鉛筆の斜線、点描、描く順を変える):
 
 1. Python で描き方を書き、`nazori.drawplan.DrawPlan` で「ペンの線(stroke)とバケツの塗り(fill)の手順」を `nazori/<名前>.plan.json`
-   に書き出す。なぞり描きの解析を土台にするなら `drawplan.from_plan(nazori.plan(img))`。書き方は `${SKILL_DIR}/../../docs/drawplan.md`、
-   例は `${SKILL_DIR}/examples/drawplan_pencil.py`。動かし方は `uv run --project "${SKILL_DIR}/../.." python <スクリプト>`
+   に書き出す。書き方は `${SKILL_DIR}/../../docs/drawplan.md`(材料・よく使う書き方・気をつけること)。
+   **まず近い例を写して変える**(`${SKILL_DIR}/examples/`):
+
+   | 頼まれ方の例 | 写す例 |
+   |---|---|
+   | 一から絵を描いて(元の絵がない) | `drawplan_basics.py`(図形を塗って線を引く) |
+   | 点描・スタンプ・モザイクのように | `drawplan_stipple.py`(元の絵から点を選んで色を取る) |
+   | 描く順を変えて・下書きから見せて | `drawplan_sketch.py`(解析を土台に並べ替える) |
+   | 水彩・半透明・にじみ | `drawplan_watercolor.py`(alpha の重ね塗り、形を広げる・縮める) |
+   | 筆・墨・線に強弱を | `drawplan_brush.py`(点ごとの太さ) |
+   | 鉛筆・斜線・陰影を線で | `drawplan_pencil.py`(形の中に平行な線、乗算とクリッピング) |
+
+   動かし方は `uv run --project "${SKILL_DIR}/../.." python <スクリプト> <元の絵> nazori/<名前>.plan.json`
 2. `nazori__play` に `{"path": "nazori/<名前>.plan.json", "source": "nazori/<元の絵>"}` を渡す。描く様子がパネルに出て、
    `nazori/<名前>/` に完成画像と PSD が書かれる。計画の間違いは場所つきで返るので、そこを直してもう一度
 3. コマンドなら `nazori play <計画.json> --source <元の絵> --out-dir … --json`(動画も作れる)
