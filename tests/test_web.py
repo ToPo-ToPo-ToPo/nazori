@@ -82,3 +82,21 @@ def test_web_matches_python(tmp_path):
     assert [ly["name"] for ly in got["layers"]] == [lp.name for lp in plan.layers]
     assert [ly["items"] for ly in got["layers"]] == [len(lp.items) for lp in plan.layers]
     assert got["palette"] == [list(c) for c in plan.palette]
+
+
+def test_solbunnee_page_tool_files_agree():
+    """ソルバニーの画面の道具の定義(page.toml・tools.json)と、呼び出しを受ける web/host.js が合っている。"""
+    import re
+    import tomllib
+    spec = tomllib.loads((ROOT / "page.toml").read_text(encoding="utf-8"))
+    assert (ROOT / spec["page"]).is_file() and spec["files"] == "nazori"
+    assert spec["timeout"] > 0 and spec["open_timeout"] > 0 and spec["description"]
+    tools = json.loads((ROOT / "tools.json").read_text(encoding="utf-8"))
+    names = [t["name"] for t in tools]
+    host = (ROOT / "web" / "host.js").read_text(encoding="utf-8")
+    assert set(names) == set(re.findall(r'case "(\w+)":', host)) and len(names) == len(set(names))
+    for t in tools:
+        assert t["description"] and t["inputSchema"]["type"] == "object", t["name"]
+    params = next(t for t in tools if t["name"] == "draw")["inputSchema"]["properties"]["params"]["properties"]
+    assert set(params) == {f.name for f in __import__("dataclasses").fields(nazori.Params)}   # Python 版の設定と同じ名前
+    assert 'src="nazori.html?embed=host"' in (ROOT / "web" / "host.html").read_text(encoding="utf-8")

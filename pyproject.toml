@@ -22,7 +22,7 @@ nazori = "nazori.cli:main"
 nazori-mcp = "nazori.mcp:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "psd-tools>=1.9"]
+dev = ["pytest>=8", "psd-tools>=1.9", "httpx>=0.28"]  # httpx: ソルバニーと通す試験(test_solbunnee.py)
 
 [build-system]
 requires = ["hatchling"]
