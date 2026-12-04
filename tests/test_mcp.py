@@ -16,7 +16,7 @@ from mcp.client.stdio import stdio_client  # noqa: E402
 
 pytestmark = pytest.mark.mcp
 
-TOOLS = {"draw", "svg", "redraw", "recipe_list", "recipe_show", "recipe_validate"}
+TOOLS = {"draw", "svg", "play", "redraw", "recipe_list", "recipe_show", "recipe_validate"}
 
 
 def _get(obj, *names):

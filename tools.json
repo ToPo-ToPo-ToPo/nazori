@@ -125,6 +125,47 @@
   }
  },
  {
+  "name": "play",
+  "description": "描く計画の JSON(nazori-plan/1)を、描く様子として見せる。なぞり描きの解析では足りないとき、エージェントが Python で独自の描き方を書き、nazori.drawplan で計画を nazori/ に書き出してから、これで見せる(線は stroke、塗りは fill。レイヤーの合成方法・クリッピング・マスクも書ける)。描き終わったら draw と同じく nazori/<name>/ に final.png・lines.png・layers.psd・palette.json・plan.json・result.json を書き、完成画像を返す。計画の間違いは場所(path)つきで返す",
+  "inputSchema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "描く計画の JSON(例 nazori/stipple.plan.json)"
+    },
+    "source": {
+     "type": "string",
+     "description": "元の絵(nazori/ の中。あれば元の絵との色の差 delta_e を出し、下絵として透かせる)"
+    },
+    "speed": {
+     "description": "描く速さ。1〜10 の数(既定 6。大きいほど速い)か \"instant\"(描く様子を見せずに仕上げる)。人が急ぎたいと言ったら上げる",
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      {
+       "type": "string",
+       "enum": [
+        "instant"
+       ]
+      }
+     ]
+    },
+    "name": {
+     "type": "string",
+     "description": "書き出すフォルダの名前(既定は計画のファイルの名前)"
+    }
+   }
+  }
+ },
+ {
   "name": "look",
   "description": "今の絵の見せ方だけを変える(解析し直さない。すぐ終わる): 下塗りの色(色見本の番号)、レイヤーの不透明度・合成方法・クリッピング・表示、線の色。変えたあと nazori/<name>/ に書き直し、完成画像を返す。線の太さ・感度・色の数などを変えるときは draw をやり直す",
   "inputSchema": {

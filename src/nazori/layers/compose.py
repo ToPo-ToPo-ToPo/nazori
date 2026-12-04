@@ -46,8 +46,11 @@ class Painter:
         self.vec = [Layer(W, H, scale) for _ in plan.layers]          # 線と塗り足し
         self.px = [np.zeros((H * W, 4), np.uint8) for _ in plan.layers]  # バケツ(色と不透明度)
         self.index = {lp.name: i for i, lp in enumerate(plan.layers)}
-        order = sorted(range(len(plan.layers)), key=lambda i: plan.layers[i].spec["order"])
-        self.actions = [(i, it) for i in order for it in plan.layers[i].items]
+        if plan.sequence is not None:  # 描く計画の JSON: 書いてある順に(レイヤーをまたいでよい)
+            self.actions = [(li, plan.layers[li].items[k]) for li, k in plan.sequence]
+        else:
+            order = sorted(range(len(plan.layers)), key=lambda i: plan.layers[i].spec["order"])
+            self.actions = [(i, it) for i in order for it in plan.layers[i].items]
         self.ai = 0
         self.done = 0
         self.cursor: tuple[str, float, float] | None = None

@@ -1,6 +1,7 @@
 // ブラウザ版(web/nazori.html)を Chromium で動かし、結果を JSON で標準出力に出す。tests/test_web.py が使う。
 //   node tests/web_check.js <依頼の JSON ファイル>
-// 依頼: {"validate": [レシピ…], "draw": [{"image": "パス", "recipe": "名前"}…], "svg": ["パス"…]}
+// 依頼: {"validate": [レシピ…], "draw": [{"image": "パス", "recipe": "名前"}…], "svg": ["パス"…],
+//        "validatePlans": [描く計画…], "plans": [{"path": "描く計画の JSON", "out": "完成画像の PNG"}…]}
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +24,17 @@ const path = require('path');
     const png = await pg.evaluate(() => nazori.finalPNG());
     if (d.out) fs.writeFileSync(d.out, Buffer.from(png.split(',')[1], 'base64'));
     out.draw.push({ layers: await pg.evaluate(() => nazori.layers()) });
+  }
+  out.validatePlans = [];
+  for (const doc of req.validatePlans || []) out.validatePlans.push(await pg.evaluate(d => nazori.validateDrawPlan(d), doc));
+  out.plans = [];
+  for (const d of req.plans || []) {
+    const doc = JSON.parse(fs.readFileSync(d.path, 'utf8'));
+    await pg.evaluate(doc => nazori.drawPlan(doc, { play: false }), doc);
+    await pg.evaluate(() => nazori.finish());
+    const png = await pg.evaluate(() => nazori.finalPNG());
+    if (d.out) fs.writeFileSync(d.out, Buffer.from(png.split(',')[1], 'base64'));
+    out.plans.push({ layers: await pg.evaluate(() => nazori.layers()), palette: await pg.evaluate(() => nazori.palette()) });
   }
   for (const f of req.svg || []) {
     await pg.evaluate(t => nazori.drawSVG(t), fs.readFileSync(f, 'utf8'));

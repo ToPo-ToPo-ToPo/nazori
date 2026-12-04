@@ -3,6 +3,7 @@
     nazori draw 絵.png [--recipe shade] [--out-dir out/絵] [--json]
     nazori sample [--json]
     nazori svg 絵.svg [--size 600] [--out-dir …] [--json]
+    nazori play 計画.json [--source 元の絵.png] [--out-dir …] [--json](エージェントが書いた描く計画を描く)
     nazori redraw <前の出力フォルダ> [--set-color 1=R,G,B] [--set-layer 影.opacity=0.5] [--json]
     nazori recipe list | show <名前かパス> | validate <パス> [--json]
 
@@ -91,6 +92,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", type=Path, help="出力フォルダ。既定 nazori_out/<入力の名前>")
     p.add_argument("--overwrite", action="store_true", help="出力フォルダに前の結果があれば上書きする")
     look_opts(p)
+    p = sub.add_parser("play", help="描く計画の JSON(nazori-plan/1。エージェントが書いた独自の描き方)を描く")
+    p.add_argument("plan", type=Path, help="描く計画の JSON(nazori.drawplan で作る)")
+    p.add_argument("--source", type=Path, help="元の絵(あれば元の絵との色の差 ΔE を出す。大きさは計画に合わせる)")
+    p.add_argument("--out-dir", type=Path, help="出力フォルダ。既定 nazori_out/<計画の名前>")
+    p.add_argument("--overwrite", action="store_true", help="出力フォルダに前の結果があれば上書きする")
+    look_opts(p)
     p = sub.add_parser("redraw", help="前の出力フォルダの計画から、解析し直さずに描き直す(色・レイヤーの見せ方を変える)")
     p.add_argument("source", type=Path, help="前の出力フォルダ(plan.npz があるもの)")
     p.add_argument("--out-dir", type=Path, help="出力フォルダ。既定 <前の出力フォルダ>_redraw")
@@ -141,6 +148,8 @@ def dispatch(args) -> tuple[dict, int]:
         return cmd_svg(args)
     if args.command == "redraw":
         return cmd_redraw(args)
+    if args.command == "play":
+        return cmd_play(args)
     if args.command == "recipe":
         return cmd_recipe(args)
     raise UsageError(f"知らないコマンドです: {args.command}")  # pragma: no cover
@@ -238,6 +247,36 @@ def cmd_svg(args) -> tuple[dict, int]:
     res = render(plan, out_dir, video=not args.no_video, gif=args.gif, psd=not args.no_psd,
                  duration=args.duration or None, fps=args.fps, speed=args.speed, hold=args.hold,
                  line_color=line_color, overwrite=args.overwrite, recipe_label="svg", recipe_doc=None, params=None,
+                 input_info=info, warnings=warnings, seconds=secs, log=log)
+    return res.to_dict(), EXIT_OK
+
+
+# ---------------------------------------------------------------- play
+
+def cmd_play(args) -> tuple[dict, int]:
+    from nazori import drawplan
+    log = (lambda *_: None) if (args.quiet or args.json) else (lambda *a: print(*a, file=sys.stderr))
+    t0 = time.time()
+    doc = drawplan.load(Path(args.plan))
+    src = None
+    if args.source:
+        import cv2
+        src = load_image(args.source, 100000)
+        if src.shape[:2] != (doc["height"], doc["width"]):
+            src = cv2.resize(src, (doc["width"], doc["height"]), interpolation=cv2.INTER_AREA)
+    plan = drawplan.to_plan(doc, src)
+    secs = {"plan": round(time.time() - t0, 2)}
+    warnings = apply_palette(plan, args.palette_in, args.set_color)
+    apply_layer_overrides(plan, None, args.set_layer)
+    stem = Path(args.plan).name.removesuffix(".json").removesuffix(".plan")
+    out_dir = args.out_dir or Path("nazori_out") / stem
+    line_color = parse_rgb(args.line_color) if args.line_color else None
+    info = {"path": str(args.plan), "width": plan.W, "height": plan.H}
+    if args.source:
+        info["source"] = str(args.source)
+    res = render(plan, out_dir, video=not args.no_video, gif=args.gif, psd=not args.no_psd,
+                 duration=args.duration or None, fps=args.fps, speed=args.speed, hold=args.hold,
+                 line_color=line_color, overwrite=args.overwrite, recipe_label="plan", recipe_doc=None, params=None,
                  input_info=info, warnings=warnings, seconds=secs, log=log)
     return res.to_dict(), EXIT_OK
 

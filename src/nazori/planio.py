@@ -58,6 +58,7 @@ def save_plan(plan: Plan, path: Path) -> None:
         layers_meta.append({"spec": lp.spec, "stroke_layer": [s.layer for s in st]})
     meta = {"format": FORMAT, "version": __version__, "W": plan.W, "H": plan.H, "max_width": plan.max_width,
             "source_kind": plan.source_kind,
+            "sequence": [list(map(int, t)) for t in plan.sequence] if plan.sequence is not None else None,
             "palette": [list(map(int, c)) for c in plan.palette], "pal_area": [int(a) for a in plan.pal_area],
             "layers": layers_meta}
     arrays["meta"] = np.frombuffer(json.dumps(meta, ensure_ascii=False).encode("utf-8"), np.uint8)
@@ -109,5 +110,6 @@ def load_plan(path: Path) -> Plan:
         items = [next(pools[int(kd)]) for kd in z[pre + "kinds"]]
         mask = z.get(pre + "mask")
         layers.append(LayerPlan(lm["spec"], items, mask))
+    seq = meta.get("sequence")
     return Plan(meta["W"], meta["H"], z["src"], layers, meta["palette"], meta["pal_area"], meta["max_width"],
-                meta.get("source_kind", "image"))
+                meta.get("source_kind", "image"), [tuple(t) for t in seq] if seq is not None else None)

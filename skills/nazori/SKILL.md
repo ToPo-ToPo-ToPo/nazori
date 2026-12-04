@@ -34,6 +34,15 @@ description: イラストの画像や SVG を、人が描くように線・ベ�
 
 動画(MP4・GIF)はパネルでは作らない。要るときは §3 のコマンドで作る。
 
+**独自の描き方をその場で作る**(なぞり描きの解析やレシピで足りないとき。例: 鉛筆の斜線、点描、描く順を変える):
+
+1. Python で描き方を書き、`nazori.drawplan.DrawPlan` で「ペンの線(stroke)とバケツの塗り(fill)の手順」を `nazori/<名前>.plan.json`
+   に書き出す。なぞり描きの解析を土台にするなら `drawplan.from_plan(nazori.plan(img))`。書き方は `${SKILL_DIR}/../../docs/drawplan.md`、
+   例は `${SKILL_DIR}/examples/drawplan_pencil.py`。動かし方は `uv run --project "${SKILL_DIR}/../.." python <スクリプト>`
+2. `nazori__play` に `{"path": "nazori/<名前>.plan.json", "source": "nazori/<元の絵>"}` を渡す。描く様子がパネルに出て、
+   `nazori/<名前>/` に完成画像と PSD が書かれる。計画の間違いは場所つきで返るので、そこを直してもう一度
+3. コマンドなら `nazori play <計画.json> --source <元の絵> --out-dir … --json`(動画も作れる)
+
 ## 3. 動かし方(コマンド)
 
 このスキルのフォルダ(`${SKILL_DIR}`)の 2 つ上が nazori のリポジトリ。いつも `--json` を付け、

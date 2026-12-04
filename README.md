@@ -37,6 +37,14 @@ SVG は書いてある線と塗りをそのまま描く(線を探さない。あ
 uv run nazori svg cat.svg
 ```
 
+独自の描き方(エージェントが Python で書いたもの)は、描く計画の JSON(`nazori-plan/1`)に書き出して描く
+(書き方は `docs/drawplan.md`。ソルバニーのパネルでは道具 `play`):
+
+```sh
+uv run python skills/nazori/examples/drawplan_pencil.py cat.png cat.plan.json   # 例: 鉛筆の斜線を足す
+uv run nazori play cat.plan.json --source cat.png
+```
+
 出力フォルダの中身(名前は固定):
 
 | ファイル | 中身 |
@@ -91,12 +99,12 @@ uv run python web/sync_recipes.py
 
   頭脳が依頼に合わせて会話に入れる(初めては人に確かめてから取ってくる)。入れると、描く様子がソルバニーの画面の
   右のパネルに出る(画面の道具。`page.toml`・`tools.json`・`web/host.html`)。頭脳が使う道具は `draw`・`look`・`status`・
-  `playback`・`recipe_list`・`recipe_show`・`recipe_validate`。読み書きするのは会話の作業フォルダの `nazori/` の中だけで、
+  `playback`・`recipe_list`・`recipe_show`・`recipe_validate` と、エージェントが書いた描く計画を見せる `play`。読み書きするのは会話の作業フォルダの `nazori/` の中だけで、
   描いた物は `nazori/<名前>/` に、コマンドの出力と同じ名前で書く。手順書は `skills/nazori/SKILL.md`
 - **Claude Code など**: `skills/nazori/` をスキルの置き場に置く(またはリポジトリごと作業フォルダに入れる)。
   コマンドは `uv run --project <このリポジトリ> nazori … --json`
 - **MCP で道具を受け取るエージェント**(Claude Desktop など): 追加の部品 `mcp` を入れると、同じ道具を MCP の窓口
-  `nazori-mcp`(標準入出力)で渡せる。道具は `draw`・`svg`・`redraw`・`recipe_list`・`recipe_show`・
+  `nazori-mcp`(標準入出力)で渡せる。道具は `draw`・`svg`・`play`・`redraw`・`recipe_list`・`recipe_show`・
   `recipe_validate`。中ではコマンドを `--json` で動かすので、結果の JSON・失敗の種類・出力のファイルはコマンドと同じ。
   失敗は道具の失敗(`isError`)として、`{"ok": false, "error": {...}}` を返す。パスはすべて絶対パスで渡す
 
@@ -128,6 +136,7 @@ uv run --extra mcp pytest tests/test_mcp.py   # MCP の包み(部品がなけれ
 | `test_select.py` | 選択範囲の演算(and・or・not・grow・shrink・min_area・smooth・color・darker など) |
 | `test_detect.py` | 線を拾う・細線化してたどる・線の最大幅・ベタ |
 | `test_compose.py` | 合成方法・不透明度・クリッピング・マスク・色見本・再生の順番 |
+| `test_drawplan.py` | 描く計画の JSON(作る・確かめる・なぞり描きの解析からの書き出し・`nazori play`) |
 | `test_export.py` | PSD(名前・合成方法・クリッピングを他のソフトが読めるか)・計画の保存と読み込み・色見本 |
 | `test_plan.py` | 試験の絵で、レイヤーが狙いのものを拾うか(黒猫のひげ・目、町の細かい線、影)と速さ |
 | `test_golden.py` | 基準画像との比較(描き方が意図せず変わっていないか)と、元の絵に近いか |

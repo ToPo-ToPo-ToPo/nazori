@@ -156,3 +156,41 @@ def test_arguments_written_as_json_text(host):
     err, r, _ = call("draw", {"path": "town.png", "speed": "instant", "params": {"colour": 6}})
     assert err and "colour" in r
 
+
+
+def test_agent_written_plan_is_played_in_the_panel(host):
+    """エージェントが Python で書いた描き方(描く計画の JSON)を、パネルで描く様子として見せる。"""
+    from test_drawplan import BAD
+
+    import nazori
+    from nazori import drawplan
+    call, ws, procs = host
+    shutil.copy(DATA / "town.png", ws / "nazori" / "town.png")
+    src = nazori.load_image(DATA / "town.png", 600)
+    d = drawplan.from_plan(nazori.plan(src, nazori.Params()))
+    d.layer("点描", draw="lines", blend="multiply", opacity=0.6, clip=True)     # エージェントが足した独自の描き方
+    for x in range(20, 500, 40):
+        d.stroke("点描", [x, x + 0.5], [300, 300], 6, (60, 60, 160))
+    d.save(ws / "nazori" / "town.plan.json")
+    (ws / "nazori" / "bad.plan.json").write_text(json.dumps(BAD[1][0]), encoding="utf-8")
+
+    err, r, images = call("play", {"path": "town.plan.json", "source": "town.png", "speed": 10})
+    assert not err, r
+    assert r["recipe"] == "plan" and r["input"]["source"] == "nazori/town.png"
+    assert [ly["name"] for ly in r["layers"]][-1] == "点描" and r["layers"][-1]["items"] == 12
+    assert 0 < r["metrics"]["delta_e"] < 8 and images
+    out = ws / "nazori" / "town"
+    assert json.loads((out / "plan.json").read_text(encoding="utf-8"))["format"] == "nazori-plan/1"
+    assert (out / "layers.psd").read_bytes()[:4] == b"8BPS"
+
+    err, r, _ = call("look", {"layers": [{"name": "点描", "visible": False}]})   # 見せ方も変えられる
+    assert not err and r["layers"][-1]["visible"] is False
+
+    err, r, _ = call("play", {"path": "bad.plan.json"})                         # 間違いは場所つきで返す
+    assert err and len(r["errors"]) >= 15 and {"path": "steps[0].layer", "message": "「b」というレイヤーはありません"} in r["errors"]
+
+    procs[0].stdin.write(b"x\n")                                               # 閉じても、計画から続ける
+    procs[0].stdin.flush()
+    procs[0].wait(timeout=20)
+    err, r, _ = call("status")
+    assert not err and r["drawing"]["kind"] == "plan" and r["layers"][-1]["visible"] is False

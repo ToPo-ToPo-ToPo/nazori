@@ -211,6 +211,28 @@ def build_server():
                     out["input"]["path"] = "(SVG の文字)"
             return call(build, fix)
 
+    @app.tool(description="描く計画の JSON(nazori-plan/1)を描く。なぞり描きの解析では足りないとき、独自の描き方を Python で書き、"
+                          "nazori.drawplan で計画を書き出してから、これで動画・完成画像・PSD にする(書き方は docs/drawplan.md)")
+    def play(
+        plan: Annotated[str, Field(description="描く計画の JSON の絶対パス")],
+        out_dir: OutDir,
+        source: Annotated[str | None, Field(description="元の絵の絶対パス(あれば元の絵との色の差 delta_e を出す)")] = None,
+        set_color: Colors = None,
+        set_layer: LayerSets = None,
+        line_color: Annotated[str | None, Field(description="線を一色にする(R,G,B か #RRGGBB)")] = None,
+        video: bool = True,
+        gif: bool = False,
+        psd: bool = True,
+        duration: Annotated[float | None, Field(description="描く部分の長さ(秒)。既定 20")] = None,
+        overwrite: bool = False,
+    ) -> Result:
+        def build():
+            argv = ["play", _abs(plan, "plan "), "--out-dir", _abs(out_dir, "out_dir ")]
+            if source:
+                argv += ["--source", _abs(source, "source ")]
+            return _look(argv, set_color, set_layer, line_color, None, video, gif, psd, duration, overwrite), None
+        return call(build)
+
     @app.tool(description="前の出力フォルダの計画(plan.npz)から、解析し直さずに描き直す。色(set_color)やレイヤーの見せ方"
                           "(set_layer)だけを変えるときに使う。1 秒ほどで終わり、色見本の番号も変わらない")
     def redraw(

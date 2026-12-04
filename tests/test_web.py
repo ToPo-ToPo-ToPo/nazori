@@ -100,3 +100,31 @@ def test_solbunnee_page_tool_files_agree():
     params = next(t for t in tools if t["name"] == "draw")["inputSchema"]["properties"]["params"]["properties"]
     assert set(params) == {f.name for f in __import__("dataclasses").fields(nazori.Params)}   # Python 版の設定と同じ名前
     assert 'src="nazori.html?embed=host"' in (ROOT / "web" / "host.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.web
+def test_web_draws_plans_like_python(tmp_path, sources):
+    """描く計画の JSON(エージェントが書いた描き方): 間違いの場所と、描いた絵が Python 版と同じ。"""
+    from conftest import finish
+    from test_drawplan import BAD, small
+
+    from nazori import drawplan
+    cat = drawplan.from_plan(nazori.plan(sources["blackcat"], nazori.Params(), recipe=nazori.RECIPES["shade"]))
+    paths = {"cat": cat.save(tmp_path / "cat.plan.json"), "small": small().save(tmp_path / "small.plan.json")}
+    out = _browser({"validatePlans": [doc for doc, _ in BAD] + [cat.to_dict()],
+                    "plans": [{"path": str(p), "out": str(tmp_path / f"{k}.png")} for k, p in paths.items()]}, tmp_path)
+    for (doc, _), got in zip(BAD, out["validatePlans"]):
+        assert got == drawplan.validate(doc)                       # 場所も文も同じ
+    assert out["validatePlans"][-1] == []
+    for (k, path), got in zip(paths.items(), out["plans"]):
+        want = drawplan.to_plan(drawplan.load(path))
+        assert [(ly["name"], ly["items"], ly["blend"], ly["clip"], ly["mask"]) for ly in got["layers"]] == \
+            [(lp.name, len(lp.items), lp.spec["blend"], lp.spec["clip"], lp.mask is not None) for lp in want.layers]
+        py = finish(want).compose(show_cursor=False).astype(int)
+        js = read_png(tmp_path / f"{k}.png").astype(int)
+        if k == "cat":
+            assert np.abs(py - js).mean() < 3                        # 違いは線の縁のなめらかさだけ
+        else:                                                        # 小さな紙は線の縁が目立つので、線から離れた所を比べる
+            for y, x in ((2, 2), (27, 5), (2, 37), (27, 35)):
+                assert np.abs(py[y, x] - js[y, x]).max() <= 2, (y, x)
+
